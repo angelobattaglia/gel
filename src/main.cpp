@@ -1,13 +1,21 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <fstream>
 #include <math.h>
-#include "../include/solve.h"
+#include "solve.h"
 
 // double *solve_backward(double **, double *, double *, int);
 // double *solve_forward(double **, double *, double *, int);
 
-int main()
-{
+// I get the .csv file from as a command line argument
+int main(int argc, char* argv[]) {
+    
+    // Checking if a file path is provided
+    if (argc < 2) {
+        std::cerr << "Usage: " << argv[0] << " <csv_file_path>" << std::endl;
+        return 1; // Return error code
+        }
+
     int ndim, i, j, k, ind_pivot;
     double **A = NULL;
     double *p_tmp, *x, *y, *b, *diag;
