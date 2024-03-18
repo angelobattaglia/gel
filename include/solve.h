@@ -1,0 +1,5 @@
+#include <iostream>
+#include "../src/solve.cpp"
+
+double *solve_backward(double **, double *, double *, int);
+double *solve_forward(double **, double *, double *, int);
