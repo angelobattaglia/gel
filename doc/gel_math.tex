@@ -1,0 +1,575 @@
+% !TeX program = pdflatex
+% !TeX encoding = UTF-8
+%
+% THE MATHS BEHIND GEL
+% Theory sheet on the gel program (src/main.cpp and src/solve.cpp):
+% Gaussian elimination with partial pivoting, PA = LU, forward and backward
+% substitution. English version of matematica_gel.tex, built on the
+% template Modello_schede_LaTeX.tex.
+% The file is self-contained. Compiling it twice with pdfLaTeX updates the
+% numbers, the cross-references and the total page count. The figures are
+% drawn in the source.
+%
+% PAGE LAYOUT
+% A4 portrait, Latin Modern at 12 pt, black text on white. Side margins of
+% 22 mm, top margin of 21 mm and bottom margin of 20 mm. The subject is at
+% the top left, the short title at the top right, and the page out of the
+% total is centred at the bottom. Bold title and italic subtitle. Thin
+% boxes for key formulas, grey lines for answers, plain tables. In the
+% matrices the pivot is boxed and the stored multipliers are grey.
+%
+% HOW TO ADAPT IT
+% 1. Change the four fields in section 1.
+% 2. Section 2 defines the style and is the same as in the template (the
+%    macro names are kept from the template). Section 3 holds only the
+%    notation and figures of this sheet.
+% 3. Every numerical example was checked with gel and with exact fractions.
+%    If you change a matrix, recompute pivots, multipliers and solutions.
+
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,microtype}
+\usepackage[a4paper,top=21mm,bottom=20mm,left=22mm,right=22mm,
+  headheight=15pt,headsep=7mm,footskip=10mm]{geometry}
+\usepackage{xcolor,booktabs,array,fancyhdr,lastpage}
+\usepackage{tikz}
+\usepackage[hidelinks]{hyperref}
+
+% 1. FIELDS TO CUSTOMISE ----------------------------------------------------
+\newcommand{\materia}{Numerical analysis}
+\newcommand{\titoloBreve}{Gaussian elimination in gel}
+\newcommand{\titoloScheda}{How gel solves a linear system}
+\newcommand{\sottotitoloScheda}{Theory sheet · Gaussian elimination with partial pivoting and the factorisation PA = LU}
+
+% 2. STYLE AND REUSABLE BLOCKS ----------------------------------------------
+\hypersetup{pdftitle={\titoloScheda},pdfsubject={\materia},pdflang={en-GB}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\scshape\materia}
+\fancyhead[R]{\small\titoloBreve}
+\fancyfoot[C]{\small\thepage\,/\,\pageref*{LastPage}}
+\renewcommand{\headrulewidth}{0.35pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\abovedisplayskip}{7pt}
+\setlength{\belowdisplayskip}{7pt}
+\setlength{\abovedisplayshortskip}{4pt}
+\setlength{\belowdisplayshortskip}{4pt}
+\renewcommand{\arraystretch}{1.35}
+\setlength{\emergencystretch}{1.5em}
+\raggedbottom
+
+% Bold title and italic subtitle, used at the top of a page.
+\newcommand{\titoloPagina}[2]{%
+  \vspace*{1mm}{\LARGE\bfseries #1\par}%
+  \vspace{.5mm}{\itshape #2\par}\vspace{2.5mm}}
+\newcommand{\sottotitolo}[1]{%
+  \par\addvspace{2.5mm}{\large\bfseries #1\par}\nobreak}
+
+% The key is a short identifier, for example backward or factorise.
+\newcounter{esercizio}
+\newcommand{\esercizio}[2]{%
+  \par\addvspace{3mm}\noindent\refstepcounter{esercizio}\label{es:#1}%
+  \textbf{Exercise \theesercizio.\enspace #2}\par\nobreak}
+\newcommand{\soluzione}[2]{%
+  \par\addvspace{3mm}\noindent
+  \textbf{\ref{es:#1}.\enspace #2}\par\nobreak}
+\newcommand{\inizioSoluzioni}{%
+  \clearpage\phantomsection\label{inizio-soluzioni}%
+  \titoloPagina{Worked solutions}{\titoloScheda}}
+
+% \campo leaves room for a short answer. \campo[28mm] changes its width.
+% \righe{3} leaves three lines for working, explanations or notes.
+\newcommand{\campo}[1][19mm]{\rule[-.6mm]{#1}{.35pt}}
+\newcommand{\righe}[1]{%
+  \ifnum#1>0\relax
+    \par\begingroup\setlength{\parskip}{0pt}%
+    \foreach \n in {1,...,#1}{%
+      \vspace{3mm}\noindent\textcolor{black!38}{\rule{\linewidth}{.3pt}}\par}%
+    \endgroup
+  \fi}
+
+% \figura centres a drawing. \coppia puts two short exercises, or a figure
+% and its calculation, side by side. In each column the width is \linewidth.
+\newcommand{\figura}[1]{\par\smallskip{\centering #1\par}\smallskip}
+\newcommand{\coppia}[2]{%
+  \par\smallskip\noindent
+  \begin{minipage}[t]{.47\linewidth}\vspace{0pt}#1\end{minipage}\hfill
+  \begin{minipage}[t]{.49\linewidth}\vspace{0pt}#2\end{minipage}\par\smallskip}
+\newcommand{\nota}[1]{%
+  \par\vfill\noindent\textcolor{black!50}{\rule{\linewidth}{.35pt}}\par
+  {\small #1\par}}
+
+% 3. NOTATION AND FIGURES OF THIS SHEET -------------------------------------
+% Vectors in bold, written as columns. \uno is the vector of all ones.
+\newcommand{\vx}{\mathbf{x}}
+\newcommand{\vb}{\mathbf{b}}
+\newcommand{\vy}{\mathbf{y}}
+\newcommand{\vc}{\mathbf{c}}
+\newcommand{\uno}{\mathbf{1}}
+\newcommand{\T}{^{\mathsf{T}}}
+% \piv{4} boxes the pivot, \mol{\frac12} writes in grey a multiplier stored
+% below the diagonal, \scambia{1}{2} is R1 <-> R2.
+\newcommand{\piv}[1]{{\setlength{\fboxsep}{1.5pt}\fbox{\(#1\)}}}
+\newcommand{\mol}[1]{\textcolor{black!55}{#1}}
+\newcommand{\scambia}[2]{R_{#1}\leftrightarrow R_{#2}}
+\tikzset{schema/.style={line width=.62pt,font=\small}}
+
+% The three phases of the program, with the part of the code that runs them.
+\newcommand{\schemaProgramma}{%
+  \begin{tikzpicture}[schema,>=latex,
+      fase/.style={draw,line width=.5pt,align=center,text width=31mm,
+        inner sep=3pt,minimum height=15mm}]
+    \node (A) at (0,0) {\(A,\ \vb\)};
+    \node[fase] (f1) at (3.15,0) {\textbf{1.\ Elimination}\\with pivoting\\[1pt]\(PA=LU\)};
+    \node[fase] (f2) at (7.7,0) {\textbf{2.\ Forward}\\[1pt]\(L\vy=P\vb\)};
+    \node[fase] (f3) at (12.25,0) {\textbf{3.\ Backward}\\[1pt]\(U\vx=\vy\)};
+    \node (x) at (15.1,0) {\(\vx\)};
+    \draw[->] (A) -- (f1);
+    \draw[->] (f1) -- node[above,font=\footnotesize] {\(P,L,U\)} (f2);
+    \draw[->] (f2) -- node[above] {\(\vy\)} (f3);
+    \draw[->] (f3) -- (x);
+    \node[below=1.5mm,font=\footnotesize\ttfamily] at (f1.south) {main.cpp, loop over k};
+    \node[below=1.5mm,font=\footnotesize\ttfamily] at (f2.south) {solve\_forward};
+    \node[below=1.5mm,font=\footnotesize\ttfamily] at (f3.south) {solve\_backward};
+  \end{tikzpicture}}
+
+% One cell of the grid: column, row, background colour, label.
+\newcommand{\cella}[4]{%
+  \filldraw[fill=#3,draw=black!70,line width=.4pt] ({#1-1},{1-#2}) rectangle ++(1,-1);
+  \node at ({#1-.5},{.5-#2}) {\(#4\)};}
+% Step k = 2 on a 4 x 4 matrix: before and after.
+\newcommand{\schemaPasso}{%
+  \begin{tikzpicture}[schema,x=5.5mm,y=5.5mm,>=latex]
+    \foreach \colonna in {1,...,4}{\cella{\colonna}{1}{white}{u}}
+    \foreach \riga in {2,3,4}{%
+      \cella{1}{\riga}{black!10}{\ell}\cella{2}{\riga}{black!32}{a}%
+      \cella{3}{\riga}{white}{a}\cella{4}{\riga}{white}{a}}
+    \node[font=\footnotesize] at (1.5,.45) {\(k\)};
+    \node[font=\footnotesize] at (-.45,-1.5) {\(k\)};
+    \node[font=\footnotesize,align=center] at (2,-4.9) {before:\\find the pivot};
+    \draw[->] (4.6,-2) -- (6.1,-2);
+    \begin{scope}[shift={(6.7,0)}]
+      \foreach \colonna in {1,...,4}{\cella{\colonna}{1}{white}{u}}
+      \cella{1}{2}{black!10}{\ell}\cella{2}{2}{white}{u}%
+      \cella{3}{2}{white}{u}\cella{4}{2}{white}{u}
+      \foreach \riga in {3,4}{%
+        \cella{1}{\riga}{black!10}{\ell}\cella{2}{\riga}{black!32}{\ell}%
+        \cella{3}{\riga}{black!6}{a'}\cella{4}{\riga}{black!6}{a'}}
+      \draw[line width=1.4pt] (1,-1) rectangle (2,-2);
+      \node[font=\footnotesize,align=center] at (2,-4.9) {after:\\eliminate below the pivot};
+    \end{scope}
+  \end{tikzpicture}}
+
+% Error of gel on the Hilbert matrix, on a logarithmic scale. The y values
+% are log10: the dots are max|x_i - 1| measured with gel, the dashed line
+% is log10(kappa_inf(H_n)) - 16.
+\newcommand{\graficoHilbert}{%
+  \begin{tikzpicture}[schema,x=4.5mm,y=2.05mm,>=latex]
+    \foreach \y/\t in {-15/10^{-15},-10/10^{-10},-5/10^{-5},0/1}{%
+      \draw[black!25,line width=.3pt] (1.5,\y) -- (14.5,\y);
+      \node[left,font=\scriptsize] at (1.5,\y) {\(\t\)};}
+    \draw[->] (1.5,-16.5) -- (14.9,-16.5);
+    \foreach \n in {2,4,...,14}{%
+      \draw (\n,-16.5) -- ++(0,-.6) node[below,font=\scriptsize] {\(\n\)};}
+    \node[font=\scriptsize] at (8.2,-20.3) {order \(n\) of the matrix};
+    \draw[dashed] plot coordinates {(2,-14.57) (3,-13.13) (4,-11.55)
+      (5,-10.03) (6,-8.54) (7,-7.01) (8,-5.47) (9,-3.96) (10,-2.45)
+      (11,-0.91) (12,0.61) (13,2.12) (14,3.66)};
+    \draw plot[mark=*,mark size=1.1pt] coordinates {(2,-15.18) (3,-13.28)
+      (4,-11.80) (5,-10.81) (6,-9.54) (7,-8.82) (8,-6.53) (9,-5.19)
+      (10,-4.60) (11,-2.48) (12,-0.75) (13,0.50) (14,0.91)};
+    \draw (2.2,3.4) -- (3.4,3.4); \fill (2.8,3.4) circle (1.1pt);
+    \node[right,font=\scriptsize] at (3.4,3.4) {error \(\max_i|x_i-1|\) of gel};
+    \draw[dashed] (2.2,1.2) -- (3.4,1.2);
+    \node[right,font=\scriptsize] at (3.4,1.2) {estimate \(\kappa_\infty(H_n)\cdot10^{-16}\)};
+  \end{tikzpicture}}
+
+% 4. CONTENT -----------------------------------------------------------------
+\begin{document}
+\titoloPagina{\titoloScheda}{\sottotitoloScheda}
+The program \texttt{gel} takes a square matrix \(A\) of order \(n\) and looks for the vector \(\vx\) that solves the linear system \(A\vx=\vb\). With \(n=3\) these are three equations in three unknowns:
+\[
+\begin{cases}
+a_{11}x_1+a_{12}x_2+a_{13}x_3=b_1\\
+a_{21}x_1+a_{22}x_2+a_{23}x_3=b_2\\
+a_{31}x_1+a_{32}x_2+a_{33}x_3=b_3
+\end{cases}
+\qquad\Longleftrightarrow\qquad
+\underbrace{\begin{pmatrix}a_{11}&a_{12}&a_{13}\\a_{21}&a_{22}&a_{23}\\a_{31}&a_{32}&a_{33}\end{pmatrix}}_{A}
+\underbrace{\begin{pmatrix}x_1\\x_2\\x_3\end{pmatrix}}_{\vx}
+=\underbrace{\begin{pmatrix}b_1\\b_2\\b_3\end{pmatrix}}_{\vb}.
+\]
+In the number \(a_{ij}\) the first index is the row and the second is the column. In this sheet indices start from 1. In the code they start from 0: \(a_{11}\) is \texttt{A[0][0]}. Vectors are bold and written as columns; \(\vx\T\) is the transpose, written as a row.
+
+\sottotitolo{Where the matrix comes from}
+\coppia{%
+  The command \texttt{gel file.txt} reads \(A\) from the file, one row after the other. Without a file, \texttt{gel} asks for \(n\) and uses the Hilbert matrix \(H_n\), which we will see on page~\pageref{hilbert}.}{%
+  \centering The file \texttt{example.txt} contains
+  \[A=\begin{pmatrix}2&1&1\\4&-6&0\\-2&7&2\end{pmatrix}.\]}
+
+\sottotitolo{The vector \(\vb\) and the expected solution}
+\texttt{gel} does not ask for \(\vb\). It builds it by adding up the numbers in each row of \(A\):
+\[b_i=\sum_{j=1}^{n}a_{ij}=a_{i1}\cdot1+a_{i2}\cdot1+\dots+a_{in}\cdot1
+\qquad\Longrightarrow\qquad
+\boxed{\vb=A\uno},\qquad \uno=(1,1,\dots,1)\T.\]
+So the exact solution is always \(\vx=\uno\). If the printed result moves away from \((1,1,\dots,1)\), the difference measures the rounding errors. For \texttt{example.txt} we get \(\vb=(2+1+1,\;4-6+0,\;-2+7+2)\T=(4,-2,7)\T\).
+
+\sottotitolo{The plan in three phases}
+\figura{\schemaProgramma}
+Phase 1 writes \(A\) as a product of simpler matrices: \(P\) records the row swaps, \(L\) is lower triangular with 1 on the diagonal, \(U\) is upper triangular. The trick works because
+\[A\vx=\vb\iff PA\vx=P\vb\iff L\,(U\vx)=P\vb .\]
+Calling \(\vy=U\vx\), it is enough to solve first \(L\vy=P\vb\) and then \(U\vx=\vy\): two triangular systems, which are easy to solve.
+
+% Start a new page when the idea to put into practice changes.
+\newpage
+\titoloPagina{Phase 1: elimination with pivoting}{One column at a time, everything below the diagonal becomes zero}
+Elimination works column by column. At step \(k\), with \(k=1,\dots,n-1\), it makes the numbers of column \(k\) below the diagonal zero. Each step has four parts.
+
+\textbf{1. Find the pivot.} Among the candidates \(a_{kk},\dots,a_{nk}\), choose the one with the largest absolute value, \(|a_{p_kk}|=\max_{i\ge k}|a_{ik}|\). On a tie the highest row wins, because the code only changes its choice on a strict \texttt{>}.
+
+\textbf{2. Swap two rows.} If \(p_k\neq k\), swap the whole rows \(R_k\) and \(R_{p_k}\). The number \(p_k\) goes into the vector \texttt{pivot}.
+
+\textbf{3. Compute the multipliers.} Now the pivot is \(a_{kk}\). For each row \(i>k\) compute \(\ell_{ik}=a_{ik}/a_{kk}\).
+
+\textbf{4. Update the rows below.} From each row \(i>k\) subtract the pivot row multiplied by \(\ell_{ik}\):
+\[\boxed{R_i\leftarrow R_i-\ell_{ik}R_k}\qquad\text{that is}\qquad a_{ij}\leftarrow a_{ij}-\ell_{ik}\,a_{kj}\quad\text{for }j>k.\]
+The number \(a_{ik}\) would become \(0\). The code does not write the zero: in its place it stores \(\ell_{ik}\), which is needed in phase 2.
+
+\coppia{\centering\schemaPasso}{%
+  \textbf{Step \(k=2\) in a \(4\times4\) matrix}\par
+  \(u\) is a final number of \(U\), \(\ell\) a stored multiplier, \(a\) a number still to be processed. Column \(k\) is dark grey: first it holds the candidates, then the new multipliers. The thick box is the pivot. The step recomputes only the block \(a'\).}
+
+\sottotitolo{Why the largest pivot}
+The pivot is in the denominator. If \(a_{kk}=0\) but there is a non-zero number below it, the swap avoids a division by zero. Also, every multiplier has \(|\ell_{ik}|\le1\), so the rounding errors are not magnified.
+
+\sottotitolo{After the last step}
+The matrix holds two matrices in one. On and above the diagonal there is \(U\). Below it are the multipliers, that is \(L\) without its ones.
+\[
+\begin{pmatrix}u_{11}&u_{12}&u_{13}\\\mol{\ell_{21}}&u_{22}&u_{23}\\\mol{\ell_{31}}&\mol{\ell_{32}}&u_{33}\end{pmatrix}
+\;\longrightarrow\;
+L=\begin{pmatrix}1&0&0\\\ell_{21}&1&0\\\ell_{31}&\ell_{32}&1\end{pmatrix},\quad
+U=\begin{pmatrix}u_{11}&u_{12}&u_{13}\\0&u_{22}&u_{23}\\0&0&u_{33}\end{pmatrix}
+\]
+
+\sottotitolo{When gel stops}
+If the chosen pivot is 0, all the candidates are zero and \(A\) is singular: the system has no unique solution. \texttt{gel} says so and stops. After the last step it also checks \(u_{nn}\). The reason is the determinant. Each swap only changes the sign and \(\det L=1\), so a zero pivot gives a zero determinant:
+\[\det A=(-1)^s\,u_{11}\,u_{22}\cdots u_{nn},\qquad s=\text{number of swaps}.\]
+
+\newpage
+\titoloPagina{A \(3\times3\) example, step by step}{The matrix in \texttt{example.txt}, from the first column to the solution}
+\textbf{Step 1.} The candidates in column 1 are \(|2|\), \(|4|\) and \(|-2|\). The largest is \(4\), in row 2: \(p_1=2\). Swap \(R_1\) and \(R_2\).
+\[
+\begin{pmatrix}2&1&1\\4&-6&0\\-2&7&2\end{pmatrix}
+\xrightarrow{\;\scambia12\;}
+\begin{pmatrix}\piv{4}&-6&0\\2&1&1\\-2&7&2\end{pmatrix}
+\qquad
+\ell_{21}=\frac{2}{4}=\frac12,\quad \ell_{31}=\frac{-2}{4}=-\frac12.
+\]
+Update the two rows below the pivot and store the multipliers in place of the zeros:
+\[
+\begin{aligned}
+R_2&\leftarrow(2,1,1)-\tfrac12(4,-6,0)=(0,\,4,\,1)\\
+R_3&\leftarrow(-2,7,2)+\tfrac12(4,-6,0)=(0,\,4,\,2)
+\end{aligned}
+\qquad\Longrightarrow\qquad
+\begin{pmatrix}4&-6&0\\\mol{\frac12}&4&1\\\mol{-\frac12}&4&2\end{pmatrix}.
+\]
+
+\textbf{Step 2.} In column 2 the candidates are \(|4|\) and \(|4|\). It is a tie, so row 2 stays: \(p_2=2\), no swap. The multiplier is \(\ell_{32}=4/4=1\), and the last number becomes \(a_{33}=2-1\cdot1=1\).
+\[
+\begin{pmatrix}4&-6&0\\\mol{\frac12}&\piv{4}&1\\\mol{-\frac12}&4&2\end{pmatrix}
+\xrightarrow{\;R_3\leftarrow R_3-R_2\;}
+\begin{pmatrix}4&-6&0\\\mol{\frac12}&4&1\\\mol{-\frac12}&\mol{1}&1\end{pmatrix}.
+\]
+This is exactly what \texttt{gel example.txt} prints (its messages are in Italian). The pivot vector counts from 0, so row 2 becomes \texttt{1}.
+\begin{center}
+  \setlength{\fboxsep}{6pt}%
+  \fbox{\small\ttfamily\renewcommand{\arraystretch}{1.1}%
+    \begin{tabular}{@{}rrr@{}}
+      \multicolumn{3}{@{}l}{La matrice modificata e':}\\
+      4.000000 & -6.000000 & 0.000000\\
+      0.500000 & 4.000000 & 1.000000\\
+      -0.500000 & 1.000000 & 1.000000\\[3pt]
+      \multicolumn{3}{@{}l}{Il vettore pivot degli scambi e': 1 1}
+    \end{tabular}}
+\end{center}
+Read off the three matrices. \(P\) is the identity with rows 1 and 2 swapped.
+\[
+P=\begin{pmatrix}0&1&0\\1&0&0\\0&0&1\end{pmatrix},\qquad
+L=\begin{pmatrix}1&0&0\\\frac12&1&0\\-\frac12&1&1\end{pmatrix},\qquad
+U=\begin{pmatrix}4&-6&0\\0&4&1\\0&0&1\end{pmatrix}.
+\]
+The product \(LU\) is \(A\) with its first two rows swapped, which is exactly \(PA\):
+\[LU=\begin{pmatrix}4&-6&0\\2&1&1\\-2&7&2\end{pmatrix}=PA,\qquad \det A=-(4\cdot4\cdot1)=-16\ \text{(one swap)}.\]
+
+\newpage
+\titoloPagina{The same computation with matrices}{Every row operation is a product on the left}
+Take the \texttt{example.txt} example again. A row swap is a permutation matrix \(P_k\): the identity with two rows swapped. The elimination of step \(k\) is a matrix \(E_k\): the identity with \(-\ell_{ik}\) in column \(k\), below the diagonal.
+\[
+E_1P_1A=
+\begin{pmatrix}1&0&0\\-\frac12&1&0\\\frac12&0&1\end{pmatrix}
+\begin{pmatrix}0&1&0\\1&0&0\\0&0&1\end{pmatrix}
+\begin{pmatrix}2&1&1\\4&-6&0\\-2&7&2\end{pmatrix}
+=\begin{pmatrix}4&-6&0\\0&4&1\\0&4&2\end{pmatrix}
+\]
+\[
+E_2\,(E_1P_1A)=
+\begin{pmatrix}1&0&0\\0&1&0\\0&-1&1\end{pmatrix}
+\begin{pmatrix}4&-6&0\\0&4&1\\0&4&2\end{pmatrix}
+=\begin{pmatrix}4&-6&0\\0&4&1\\0&0&1\end{pmatrix}=U.
+\]
+Step 2 has no swap, so \(P_2=I\). From \(E_2E_1P_1A=U\) it follows that \(P_1A=E_1^{-1}E_2^{-1}\,U\).
+
+\sottotitolo{Where \(L\) comes from}
+To undo \(E_k\), add back what was subtracted. The inverse of \(E_k\) has the same multipliers with a \(+\) sign. The product of the inverses puts each multiplier in its place, without mixing them:
+\[
+E_1^{-1}E_2^{-1}=
+\begin{pmatrix}1&0&0\\\frac12&1&0\\-\frac12&0&1\end{pmatrix}
+\begin{pmatrix}1&0&0\\0&1&0\\0&1&1\end{pmatrix}
+=\begin{pmatrix}1&0&0\\\frac12&1&0\\-\frac12&1&1\end{pmatrix}=L.
+\]
+This is why \texttt{gel} does not have to compute \(L\): storing the multipliers is enough.
+
+\sottotitolo{With more swaps}
+In general, after \(n-1\) steps,
+\[E_{n-1}P_{n-1}\cdots E_2P_2\,E_1P_1\,A=U.\]
+The swaps of later steps move rows that already hold some multipliers. \texttt{gel} swaps whole rows, multipliers included, so each \(\ell_{ik}\) follows its equation. In the end \(PA=LU\), with \(P=P_{n-1}\cdots P_2P_1\). The \(4\times4\) example on page~\pageref{esempio-4} shows exactly this.
+
+\newpage
+\titoloPagina{Phases 2 and 3: two triangular systems}{First forward with \(L\), then backward with \(U\)}
+In a triangular system each equation contains only one new unknown. You solve for one unknown at a time, substituting the ones already found.
+
+\sottotitolo{First, permute \(\vb\)}
+\texttt{gel} applies to \(\vb\) the same swaps as in phase 1, in the same order: for \(k=1,\dots,n-1\) it swaps \(b_k\) and \(b_{p_k}\). Call the result \(\vc=P\vb\). For \texttt{example.txt}, with \(p_1=2\) and \(p_2=2\):
+\[\vb=(4,-2,7)\T\;\xrightarrow{\;\scambia12\;}\;\vc=P\vb=(-2,4,7)\T.\]
+
+\sottotitolo{Forward substitution: \(L\vy=\vc\)}
+The first equation contains only \(y_1\), the second adds \(y_2\), and so on. Since \(\ell_{ii}=1\), there is no need to divide:
+\[\boxed{y_1=c_1,\qquad y_i=c_i-\sum_{j=1}^{i-1}\ell_{ij}\,y_j\quad(i=2,\dots,n)}\]
+\coppia{%
+  \[\begin{pmatrix}1&0&0\\\frac12&1&0\\-\frac12&1&1\end{pmatrix}
+    \begin{pmatrix}y_1\\y_2\\y_3\end{pmatrix}=\begin{pmatrix}-2\\4\\7\end{pmatrix}\]}{%
+  \[\begin{aligned}
+    y_1&=-2\\
+    y_2&=4-\tfrac12\cdot(-2)=5\\
+    y_3&=7+\tfrac12\cdot(-2)-1\cdot5=1
+  \end{aligned}\]}
+
+\sottotitolo{Backward substitution: \(U\vx=\vy\)}
+Now you start from the last equation, which contains only \(x_n\), and work upwards. Here you divide by the pivots \(u_{ii}\):
+\[\boxed{x_n=\frac{y_n}{u_{nn}},\qquad x_i=\frac{1}{u_{ii}}\Bigl(y_i-\sum_{j=i+1}^{n}u_{ij}\,x_j\Bigr)\quad(i=n-1,\dots,1)}\]
+\coppia{%
+  \[\begin{pmatrix}4&-6&0\\0&4&1\\0&0&1\end{pmatrix}
+    \begin{pmatrix}x_1\\x_2\\x_3\end{pmatrix}=\begin{pmatrix}-2\\5\\1\end{pmatrix}\]}{%
+  \[\begin{aligned}
+    x_3&=1/1=1\\
+    x_2&=(5-1\cdot1)/4=1\\
+    x_1&=\bigl(-2-(-6)\cdot1-0\cdot1\bigr)/4=1
+  \end{aligned}\]}
+The result is \(\vx=(1,1,1)\T=\uno\), as expected.
+
+\sottotitolo{How the code does it}
+\texttt{solve\_forward} computes \(y_i\) by dividing by \(L_{ii}\). In the compact matrix, however, the diagonal holds \(u_{ii}\). So \texttt{gel} saves the diagonal in the vector \texttt{diag}, writes 1 there, solves \(L\vy=\vc\) and then puts the diagonal back. Each of the two functions reads only its own triangle: \texttt{solve\_forward} uses \(j<i\), \texttt{solve\_backward} uses \(j>i\). That is why \(L\) and \(U\) can share the same matrix.
+
+\sottotitolo{How much work}
+Step \(k\) updates a block of \((n-k)\times(n-k)\) numbers. In total the elimination takes about \(\tfrac23n^3\) operations, each substitution about \(n^2\). Most of the work is in phase 1. Once \(P\), \(L\) and \(U\) are known, a new \(\vb\) would cost only the two substitutions.
+
+\newpage
+\phantomsection\label{esempio-4}%
+\titoloPagina{A \(4\times4\) example with three swaps}{Rows change place at every step, and the multipliers follow them}
+\[
+A=\begin{pmatrix}-2&4&1&3\\1&-3&1&5\\2&2&4&-2\\4&-4&4&0\end{pmatrix},\qquad
+\vb=A\uno=\begin{pmatrix}6\\4\\6\\4\end{pmatrix}.
+\]
+In the table the candidates are read at the time of the step, and the multipliers from top to bottom after the swap.
+\begin{center}
+  \begin{tabular}{@{}clcl@{}}\toprule
+    Step & Candidates & Pivot & Swap and multipliers\\\midrule
+    \(k=1\) & \(-2,\ 1,\ 2,\ 4\) & \(4\) in row 4 & \(\scambia14\);\quad \(\ell=\frac14,\ \frac12,\ -\frac12\)\\
+    \(k=2\) & \(-2,\ 4,\ 2\) & \(4\) in row 3 & \(\scambia23\);\quad \(\ell=-\frac12,\ \frac12\)\\
+    \(k=3\) & \(1,\ 2\) & \(2\) in row 4 & \(\scambia34\);\quad \(\ell=\frac12\)\\\bottomrule
+  \end{tabular}
+\end{center}
+Here is the matrix after each step. The pivot is boxed, the multipliers are grey.
+\[\setlength{\arraycolsep}{3.5pt}
+A\xrightarrow[\scambia14]{k=1}
+\begin{pmatrix}\piv{4}&-4&4&0\\\mol{\frac14}&-2&0&5\\\mol{\frac12}&4&2&-2\\\mol{-\frac12}&2&3&3\end{pmatrix}
+\xrightarrow[\scambia23]{k=2}
+\begin{pmatrix}4&-4&4&0\\\mol{\frac12}&\piv{4}&2&-2\\\mol{\frac14}&\mol{-\frac12}&1&4\\\mol{-\frac12}&\mol{\frac12}&2&4\end{pmatrix}
+\xrightarrow[\scambia34]{k=3}
+\begin{pmatrix}4&-4&4&0\\\mol{\frac12}&4&2&-2\\\mol{-\frac12}&\mol{\frac12}&\piv{2}&4\\\mol{\frac14}&\mol{-\frac12}&\mol{\frac12}&2\end{pmatrix}
+\]
+In column 1, step 2 swaps \(\frac14\) and \(\frac12\), and step 3 swaps \(\frac14\) and \(-\frac12\): the multipliers follow their rows, and all of them have \(|\ell|\le1\). The pivot vector is \(p=(4,3,4)\); \texttt{gel}, which counts from 0, prints \texttt{3 2 3}. The rows of \(PA\) are \(R_4,R_3,R_1,R_2\) of \(A\), and \(\det A=(-1)^3\cdot4\cdot4\cdot2\cdot2=-64\).
+\[
+P=\begin{pmatrix}0&0&0&1\\0&0&1&0\\1&0&0&0\\0&1&0&0\end{pmatrix},\quad
+L=\begin{pmatrix}1&0&0&0\\\frac12&1&0&0\\-\frac12&\frac12&1&0\\\frac14&-\frac12&\frac12&1\end{pmatrix},\quad
+U=\begin{pmatrix}4&-4&4&0\\0&4&2&-2\\0&0&2&4\\0&0&0&2\end{pmatrix}.
+\]
+
+\sottotitolo{The two substitutions}
+The same swaps on \(\vb\) give \((6,4,6,4)\T\to(4,4,6,6)\T\to(4,6,4,6)\T\to(4,6,6,4)\T=P\vb\). Since \(P\vb=PA\uno=LU\uno\), we must get \(\vy=U\uno\): each \(y_i\) is the sum of row \(i\) of \(U\).
+\coppia{%
+  \textbf{Forward}, \(L\vy=P\vb\)
+  \[\begin{aligned}
+    y_1&=4\\
+    y_2&=6-\tfrac12\cdot4=4\\
+    y_3&=6+\tfrac12\cdot4-\tfrac12\cdot4=6\\
+    y_4&=4-\tfrac14\cdot4+\tfrac12\cdot4-\tfrac12\cdot6=2
+  \end{aligned}\]}{%
+  \textbf{Backward}, \(U\vx=\vy\)
+  \[\begin{aligned}
+    x_4&=2/2=1\\
+    x_3&=(6-4\cdot1)/2=1\\
+    x_2&=(4-2\cdot1+2\cdot1)/4=1\\
+    x_1&=(4+4\cdot1-4\cdot1-0\cdot1)/4=1
+  \end{aligned}\]}
+
+\newpage
+\phantomsection\label{hilbert}%
+\titoloPagina{The Hilbert matrix}{Small, harmless-looking numbers, but a hard system to solve}
+Without a file, \texttt{gel} uses the Hilbert matrix, with \(h_{ij}=\dfrac{1}{i+j-1}\). In the code it is \texttt{1.0/(i+j+1)}, because the indices start from 0.
+\[
+H_3=\begin{pmatrix}1&\frac12&\frac13\\[2pt]\frac12&\frac13&\frac14\\[2pt]\frac13&\frac14&\frac15\end{pmatrix},\qquad
+H_4=\begin{pmatrix}1&\frac12&\frac13&\frac14\\[2pt]\frac12&\frac13&\frac14&\frac15\\[2pt]\frac13&\frac14&\frac15&\frac16\\[2pt]\frac14&\frac15&\frac16&\frac17\end{pmatrix}.
+\]
+The rows look very much alike: the matrix is almost singular, even though it is not.
+
+\sottotitolo{The pivots become tiny}
+In \(H_3\) the first pivot is \(1\) and no swap is needed. With \(\ell_{21}=\frac12\) and \(\ell_{31}=\frac13\), rows 2 and 3 become \(\bigl(\frac1{12},\frac1{12}\bigr)\) and \(\bigl(\frac1{12},\frac4{45}\bigr)\). At step 2 both candidates are equal to \(\frac1{12}\). On the computer, however, \(\frac13-\frac14\) gives \(0.08333333333333331\) and \(\frac14-\frac16\) gives \(0.08333333333333334\). Row 3 looks larger and \texttt{gel} swaps it: it prints the pivot vector \texttt{0 2}. The result is
+\[
+U=\begin{pmatrix}1&\frac12&\frac13\\[2pt]0&\frac1{12}&\frac4{45}\\[2pt]0&0&-\frac1{180}\end{pmatrix},\qquad
+\text{pivots of }H_3:\ 1,\ \tfrac1{12},\ -\tfrac1{180};\qquad
+\text{of }H_4:\ 1,\ \tfrac1{12},\ -\tfrac1{180},\ \tfrac1{2800}.
+\]
+Backward substitution divides by these pivots. A small error divided by \(\frac1{2800}\) becomes 2800 times larger.
+
+\sottotitolo{The inverse has large numbers}
+\coppia{%
+  \[H_3^{-1}=\begin{pmatrix}9&-36&30\\-36&192&-180\\30&-180&180\end{pmatrix}\]}{%
+  The solution is \(\vx=H^{-1}\vb\). An error \(\boldsymbol{\delta}\) in \(\vb\) becomes the error \(H^{-1}\boldsymbol{\delta}\) in \(\vx\): it is multiplied by numbers up to 192.}
+For \(H_4\) it is worse: its inverse also contains \(6480\).
+
+\newpage
+\titoloPagina{How many digits are lost}{The condition number of the Hilbert matrix}
+The condition number measures how much a matrix can magnify relative errors:
+\[\boxed{\kappa_\infty(A)=\|A\|_\infty\,\|A^{-1}\|_\infty},\qquad \|A\|_\infty=\max_i\sum_j|a_{ij}|,\]
+that is, the norm is the largest sum of the absolute values in a row. For \(H_3\) the heaviest row of \(H_3^{-1}\) is the second one, \(36+192+180=408\), so \(\kappa_\infty(H_3)=\frac{11}6\cdot408=748\). For \(H_4\) it is \(\frac{25}{12}\cdot13{,}620=28{,}375\).
+
+A \texttt{double} has about 16 significant digits. A rule of thumb says that if \(\kappa\approx10^t\) you can lose about \(t\) of those digits. The plot confirms it: the error dots stay below the estimate and rise with roughly the same slope.
+\coppia{\centering\graficoHilbert}{%
+  \centering\small
+  \begin{tabular}{@{}rcc@{}}\toprule
+    \(n\) & \(\kappa_\infty(H_n)\) & \(\max_i|x_i-1|\)\\\midrule
+    3 & \(7.5\cdot10^{2}\) & \(5.2\cdot10^{-14}\)\\
+    4 & \(2.8\cdot10^{4}\) & \(1.6\cdot10^{-12}\)\\
+    6 & \(2.9\cdot10^{7}\) & \(2.9\cdot10^{-10}\)\\
+    8 & \(3.4\cdot10^{10}\) & \(2.9\cdot10^{-7}\)\\
+    10 & \(3.5\cdot10^{13}\) & \(2.5\cdot10^{-5}\)\\
+    12 & \(4.1\cdot10^{16}\) & \(0.18\)\\
+    14 & \(4.5\cdot10^{19}\) & \(8.1\)\\\bottomrule
+  \end{tabular}\par\smallskip
+  \raggedright\footnotesize Errors measured with \texttt{gel}. On another computer the digits may change a little, the trend does not.}
+From \(n\approx12\) the computed solution is far from \(\uno\). This is not a bug in the program: the matrix itself is ill-conditioned.
+
+\newpage
+\titoloPagina{What about rectangular matrices?}{\texttt{gel} only accepts square matrices, and there is a mathematical reason}
+\texttt{gel} reads all the numbers in the file and checks that there are \(n^2\) of them, for some integer \(n\). A file with six numbers, that is a \(2\times3\) matrix, is rejected. The reason lies in the systems. With \(m\) equations and \(n\) unknowns, elimination still works, but it leads to a \emph{row echelon} matrix instead of a triangle. There is exactly one solution for every \(\vb\) only when \(m=n\) and \(\det A\neq0\).
+
+\sottotitolo{Fewer equations than unknowns: \(2\times3\)}
+Write the system next to \(\vb\), separated by a bar. Column 1 has a tie, so there is no swap.
+\[
+\left(\begin{array}{ccc|c}1&1&1&3\\1&-1&0&0\end{array}\right)
+\xrightarrow{\;R_2\leftarrow R_2-R_1\;}
+\left(\begin{array}{ccc|c}1&1&1&3\\0&-2&-1&-3\end{array}\right)
+\]
+Column 3 has no pivot, so \(x_3\) is free. Setting \(x_3=t\), backward substitution gives
+\[x_2=\frac{3-t}{2},\qquad x_1=3-x_2-x_3=\frac{3-t}{2},\qquad \vx=\Bigl(\frac{3-t}{2},\ \frac{3-t}{2},\ t\Bigr)\T.\]
+There are infinitely many solutions, one for each number \(t\). With \(t=1\) you get \(\uno\) back, because here \(\vb=A\uno\). But backward substitution would not know which one to pick.
+
+\sottotitolo{More equations than unknowns: \(3\times2\)}
+Here the pivot of column 1 is already at the top, and so is the pivot of column 2, so no swaps are needed.
+\[
+\left(\begin{array}{cc|c}2&2&4\\1&-1&0\\1&2&b_3\end{array}\right)
+\xrightarrow[\;R_3\leftarrow R_3-\frac12R_1\;]{\;R_2\leftarrow R_2-\frac12R_1\;}
+\left(\begin{array}{cc|c}2&2&4\\0&-2&-2\\0&1&b_3-2\end{array}\right)
+\xrightarrow{\;R_3\leftarrow R_3+\frac12R_2\;}
+\left(\begin{array}{cc|c}2&2&4\\0&-2&-2\\0&0&b_3-3\end{array}\right)
+\]
+The last row says \(0=b_3-3\). If \(b_3=3\), as for \(\vb=A\uno\), the solution is \(\vx=(1,1)\T\). For any other \(b_3\) there is none. In that case one looks for the vector that makes \(\|A\vx-\vb\|\) as small as possible, with the least squares method. That is a different algorithm, which \texttt{gel} does not implement.
+
+\begin{center}
+  \begin{tabular}{@{}lll@{}}\toprule
+    Shape of \(A\) & After elimination & Solutions of \(A\vx=\vb\)\\\midrule
+    \(m<n\) & some unknowns stay free & infinitely many, or none\\
+    \(m=n\), \(\det A\neq0\) & a triangle with non-zero pivots & exactly one, for every \(\vb\)\\
+    \(m>n\) & some rows \(0=\dots\) remain & none, except for special \(\vb\)\\\bottomrule
+  \end{tabular}
+\end{center}
+\nota{\textbf{Watch out.} \texttt{gel} counts the numbers, not the lines of the file. A file with 2 lines of 8 numbers holds 16 numbers and is read as a \(4\times4\) matrix.}
+
+\newpage
+\titoloPagina{Try it yourself}{Graded exercises with \(3\times3\) matrices · The solutions are on page \pageref{inizio-soluzioni}}
+\coppia{%
+  \esercizio{indietro}{Backward substitution}
+  Solve \(U\vx=\vy\).
+  \[U=\begin{pmatrix}2&1&-1\\0&3&2\\0&0&4\end{pmatrix},\quad \vy=\begin{pmatrix}3\\1\\8\end{pmatrix}\]
+  \righe{3}}{%
+  \esercizio{avanti}{Forward substitution}
+  Solve \(L\vy=\vc\).
+  \[L=\begin{pmatrix}1&0&0\\2&1&0\\-1&3&1\end{pmatrix},\quad \vc=\begin{pmatrix}1\\4\\5\end{pmatrix}\]
+  \righe{3}}
+
+\esercizio{fattorizza}{The factorisation with pivoting}
+Carry out the two elimination steps, as \texttt{gel} does, on the matrix
+\[A=\begin{pmatrix}2&2&2\\-4&4&0\\-1&3&4\end{pmatrix}.\]
+At each step write the candidates, the pivot row and the multipliers. Then write the matrix that \texttt{gel} prints, its pivot vector (which counts from 0) and the matrices \(P\), \(L\) and \(U\).
+\righe{4}
+
+\coppia{%
+  \esercizio{risolvi}{All the way to the solution}
+  With the matrix of exercise~\ref{es:fattorizza} and \(\vb=A\uno\), compute \(P\vb\), then \(\vy\) and finally \(\vx\). Check that \(\vy=U\uno\).
+  \righe{5}}{%
+  \esercizio{singolare}{When gel stops}
+  Carry out elimination with pivoting on
+  \[A=\begin{pmatrix}1&2&3\\2&4&6\\1&1&1\end{pmatrix}.\]
+  What is the last pivot? Compare rows 1 and 2: why does \(A\vx=A\uno\) have no unique solution?
+  \righe{3}}
+
+% 5. SOLUTIONS ---------------------------------------------------------------
+\inizioSoluzioni
+\soluzione{indietro}{Backward substitution}
+Start from the last row and work upwards:
+\[x_3=\frac84=2,\qquad x_2=\frac{1-2\cdot2}{3}=-1,\qquad x_1=\frac{3-1\cdot(-1)-(-1)\cdot2}{2}=3.\]
+So \(\vx=\boxed{(3,-1,2)\T}\). Check: \(6-1-2=3\), \(-3+4=1\), \(8=8\).
+
+\soluzione{avanti}{Forward substitution}
+Start from the first row and work downwards:
+\[y_1=1,\qquad y_2=4-2\cdot1=2,\qquad y_3=5-(-1)\cdot1-3\cdot2=0.\]
+So \(\vy=\boxed{(1,2,0)\T}\).
+
+\soluzione{fattorizza}{The factorisation with pivoting}
+\textbf{Step 1.} The candidates are \(|2|\), \(|-4|\), \(|-1|\): the pivot is \(-4\) in row 2, so \(\scambia12\). The multipliers are \(\ell_{21}=\frac{2}{-4}=-\frac12\) and \(\ell_{31}=\frac{-1}{-4}=\frac14\). Row 2 becomes \((2,2)+\frac12(4,0)=(4,2)\), row 3 becomes \((3,4)-\frac14(4,0)=(2,4)\).\par
+\textbf{Step 2.} The candidates are \(|4|\) and \(|2|\): the pivot stays in row 2, no swap. Then \(\ell_{32}=\frac24=\frac12\) and \(u_{33}=4-\frac12\cdot2=3\).
+\[
+\begin{pmatrix}-4&4&0\\\mol{-\frac12}&4&2\\\mol{\frac14}&\mol{\frac12}&3\end{pmatrix},\quad
+\text{pivot \texttt{1 1}},\quad
+P=\begin{pmatrix}0&1&0\\1&0&0\\0&0&1\end{pmatrix},\
+L=\begin{pmatrix}1&0&0\\-\frac12&1&0\\\frac14&\frac12&1\end{pmatrix},\
+U=\begin{pmatrix}-4&4&0\\0&4&2\\0&0&3\end{pmatrix}.
+\]
+
+\soluzione{risolvi}{All the way to the solution}
+The rows of \(A\) add up to \(\vb=(6,0,6)\T\). The swap \(\scambia12\) gives \(P\vb=(0,6,6)\T\).
+\[
+\begin{aligned}
+&\text{Forward:} && y_1=0, && y_2=6+\tfrac12\cdot0=6, && y_3=6-\tfrac14\cdot0-\tfrac12\cdot6=3;\\
+&\text{backward:} && x_3=3/3=1, && x_2=(6-2\cdot1)/4=1, && x_1=(0-4\cdot1-0\cdot1)/(-4)=1.
+\end{aligned}
+\]
+Indeed \(\vy=(0,6,3)\T=U\uno\), and \(\vx=\boxed{(1,1,1)\T}\).
+
+\soluzione{singolare}{When gel stops}
+At step 1 the pivot is \(2\), in row 2. With \(\ell=\frac12,\ \frac12\) the rows below become \((0,0)\) and \((-1,-2)\). At step 2 the pivot is \(-1\) and another swap is needed. The multiplier is \(0/(-1)=0\) and the last pivot is \(u_{33}=0-0\cdot(-2)=\boxed{0}\). \texttt{gel} reports that the matrix is singular and stops. The reason: \(R_2=2R_1\), so the rows are dependent and \(\det A=0\). For example \(A\,(1,-2,1)\T=\mathbf{0}\), so every \(\vx=\uno+t\,(1,-2,1)\T\) solves \(A\vx=A\uno\): there are infinitely many solutions.
+\end{document}

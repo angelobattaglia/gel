@@ -1,36 +1,64 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include <fstream>
 #include <math.h>
 #include "solve.h"
 
-// double *solve_backward(double **, double *, double *, int);
-// double *solve_forward(double **, double *, double *, int);
-
-// I get the .csv file from as a command line argument
-int main(int argc, char* argv[]) {
-    
-    // Checking if a file path is provided
-    if (argc < 2) {
-        std::cerr << "Usage: " << argv[0] << " <csv_file_path>" << std::endl;
-        return 1; // Return error code
-        }
-
+// gel solves A x = b by Gaussian elimination with partial pivoting.
+//   gel           asks for n and uses the n x n Hilbert matrix
+//   gel file.txt  reads A from file.txt: n x n numbers separated by
+//                 spaces or new lines (usually one matrix row per line)
+int main(int argc, char *argv[])
+{
     int ndim, i, j, k, ind_pivot;
     double **A = NULL;
     double *p_tmp, *x, *y, *b, *diag;
     int *pivot = NULL;
     double el_pivot, tmp;
+    double *values = NULL; // the numbers read from the file, if one is given
+    int count = 0;         // how many numbers are in "values"
 
-    // Si legge da standard input la dimensione della matrice
-
-    printf("Inserire la dimensione della matrice di Hilbert:\n");
-    scanf("%d", &ndim);
+    if (argc > 1)
+    {
+        FILE *file = fopen(argv[1], "r");
+        double value;
+        if (file == NULL)
+        {
+            printf("Errore: impossibile aprire il file %s\n", argv[1]);
+            return 1;
+        }
+        // Read every number in the file, making "values" one longer each time
+        while (fscanf(file, "%lf", &value) == 1)
+        {
+            values = (double *)realloc(values, (count + 1) * sizeof(double));
+            values[count] = value;
+            count++;
+        }
+        // Reading must have stopped at the end of the file (not at a word or a
+        // comma), and there must be n x n numbers: n is the square root of count
+        ndim = (int)round(sqrt(count));
+        if (!feof(file) || count == 0 || ndim * ndim != count)
+        {
+            printf("Errore: il file deve contenere n x n numeri, e nient'altro\n");
+            return 1;
+        }
+        fclose(file);
+    }
+    else
+    {
+        // Si legge da standard input la dimensione della matrice di Hilbert
+        printf("Inserire la dimensione della matrice di Hilbert:\n");
+        // Stop if the input is not an integer, or is smaller than 1
+        if (scanf("%d", &ndim) != 1 || ndim < 1)
+        {
+            printf("\nErrore: la dimensione deve essere un intero positivo\n");
+            return 1;
+        }
+    }
 
     // Dynamic allocation of the matrix and its pivot vector
 
     A = (double **)malloc(ndim * sizeof(double *));
-    pivot = (int *)malloc((ndim - 1) * sizeof(double));
+    pivot = (int *)malloc((ndim - 1) * sizeof(int));
     x = (double *)malloc(ndim * sizeof(double));
     y = (double *)malloc(ndim * sizeof(double));
     b = (double *)malloc(ndim * sizeof(double));
@@ -44,13 +72,16 @@ int main(int argc, char* argv[]) {
     // Si stampa la matrice e si costruisce il vettore b in maniera tale che la soluzione
     //x sia un vettore con
     // tutti gli elementi uguali a 1
-    printf("\nLa matrice di Hilbert e':\n\n");
+    printf("\nLa matrice e':\n\n");
     for (i = 0; i < ndim; i++)
     {
         b[i] = 0;
         for (j = 0; j < ndim; j++)
         {
-            A[i][j] = 1.0 / (i + j + 1);
+            if (values != NULL)
+                A[i][j] = values[i * ndim + j]; // the numbers from the file, row by row
+            else
+                A[i][j] = 1.0 / (i + j + 1); // the Hilbert matrix
             b[i] += A[i][j];
             printf("%f ", A[i][j]);
         }
@@ -88,8 +119,14 @@ int main(int argc, char* argv[]) {
             else
             {
                 printf("\nErrore: la matrice inserita e' singolare\n");
-                return -1;
+                return 1;
             }
+    }
+    // The loop above checks every pivot except the last one, so check it here
+    if (A[ndim - 1][ndim - 1] == 0.0)
+    {
+        printf("\nErrore: la matrice inserita e' singolare\n");
+        return 1;
     }
     // Si ristampa la matrice e il vettore pivot dopo la modifica
     printf("\nLa matrice modificata e':\n\n");
@@ -135,51 +172,16 @@ PA=LU
     {
         printf("%f ", x[i]);
     }
+    printf("\n");
+    // Free every row of A first, then the array that points to the rows
+    for (i = 0; i < ndim; i++)
+        free(A[i]);
     free(A);
     free(x);
     free(y);
     free(b);
     free(diag);
     free(pivot);
+    free(values);
     return 0;
 }
-/*
-
-double *solve_backward(double **U, double *b, double *x, int n)
-{
- //Risolve il sistema Ux=b con U matrice n x n triangolare superiore non singolare
- //usando la backward substitution.
-
-    int i,j;
-    double tmp;
-
-    x[n - 1] = b[n - 1] / U[n - 1][n - 1];
-    for (i = n - 2; i >= 0; i--)
-        {
-            tmp = 0.0;
-            for (j = i + 1; j < n; j++)
-                tmp += U[i][j] * x[j];
-            x[i] = (b[i] - tmp) / U[i][i];
-        }
-    return x;
-}
-
-double *solve_forward(double **L, double *b, double *x, int n)
-    {
-    //Risolve il sistema Lx=b con L matrice n x n triangolare inferiore non singolare
-    //usando la forward substitution.
-
-    int i,j;
-    double tmp;
-    x[0] = b[0] / L[0][0];
-    for (i = 1; i < n; i++)
-        {
-            tmp = 0.0;
-            for (j = 0; j < i; j++)
-                tmp += L[i][j] * x[j];
-            x[i] = (b[i] - tmp) / L[i][i];
-        }
-
-    return x;
-    }
-*/

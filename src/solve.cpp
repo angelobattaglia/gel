@@ -1,5 +1,5 @@
-#include <stdio.h>
-#include <math.h>
+// solve.cpp: forward and backward substitution for triangular systems.
+#include "solve.h"
 
 double *solve_backward(double **U, double *b, double *x, int n)
 {

@@ -1,0 +1,573 @@
+% !TeX program = pdflatex
+% !TeX encoding = UTF-8
+%
+% LA MATEMATICA DI GEL
+% Scheda di teoria sul programma gel (src/main.cpp e src/solve.cpp):
+% eliminazione di Gauss con pivoting parziale, PA = LU, sostituzione in
+% avanti e all'indietro. È costruita sul modello Modello_schede_LaTeX.tex.
+% Il file è autonomo. Compilarlo due volte con pdfLaTeX aggiorna numeri,
+% rimandi e totale delle pagine. Gli schemi sono disegnati nel sorgente.
+%
+% ASPETTO DELLA PAGINA
+% A4 verticale, Latin Modern a 12 pt, testo nero su fondo bianco. Margini
+% laterali di 22 mm, superiore di 21 mm e inferiore di 20 mm. La materia
+% è in alto a sinistra, il titolo breve a destra e la pagina sul totale
+% è centrata in basso. Titolo in grassetto e sottotitolo in corsivo.
+% Riquadri sottili per formule chiave, righe grigie per le risposte,
+% tabelle essenziali. Nelle matrici il pivot è in un riquadro e i
+% moltiplicatori salvati sono in grigio.
+%
+% COME ADATTARLO
+% 1. Cambia i quattro campi nella sezione 1.
+% 2. La sezione 2 definisce lo stile ed è identica al modello. La sezione 3
+%    contiene solo notazioni e figure di questa scheda.
+% 3. Ogni esempio numerico è stato verificato con gel e con frazioni esatte.
+%    Se cambi una matrice, ricalcola pivot, moltiplicatori e soluzioni.
+
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,microtype}
+\usepackage[a4paper,top=21mm,bottom=20mm,left=22mm,right=22mm,
+  headheight=15pt,headsep=7mm,footskip=10mm]{geometry}
+\usepackage{xcolor,booktabs,array,fancyhdr,lastpage}
+\usepackage{tikz}
+\usepackage[hidelinks]{hyperref}
+
+% 1. CAMPI DA PERSONALIZZARE -----------------------------------------------
+\newcommand{\materia}{Calcolo numerico}
+\newcommand{\titoloBreve}{Eliminazione di Gauss in gel}
+\newcommand{\titoloScheda}{Come gel risolve un sistema lineare}
+\newcommand{\sottotitoloScheda}{Scheda di teoria · Eliminazione di Gauss con pivoting parziale e fattorizzazione PA = LU}
+
+% 2. STILE E BLOCCHI RIUTILIZZABILI ----------------------------------------
+\hypersetup{pdftitle={\titoloScheda},pdfsubject={\materia},pdflang={it-IT}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\scshape\materia}
+\fancyhead[R]{\small\titoloBreve}
+\fancyfoot[C]{\small\thepage\,/\,\pageref*{LastPage}}
+\renewcommand{\headrulewidth}{0.35pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\abovedisplayskip}{7pt}
+\setlength{\belowdisplayskip}{7pt}
+\setlength{\abovedisplayshortskip}{4pt}
+\setlength{\belowdisplayshortskip}{4pt}
+\renewcommand{\arraystretch}{1.35}
+\setlength{\emergencystretch}{1.5em}
+\raggedbottom
+
+% Titolo in grassetto e sottotitolo in corsivo, come all'apertura di una pagina.
+\newcommand{\titoloPagina}[2]{%
+  \vspace*{1mm}{\LARGE\bfseries #1\par}%
+  \vspace{.5mm}{\itshape #2\par}\vspace{2.5mm}}
+\newcommand{\sottotitolo}[1]{%
+  \par\addvspace{2.5mm}{\large\bfseries #1\par}\nobreak}
+
+% La chiave è un identificatore breve, ad esempio corrente o partitore-a.
+\newcounter{esercizio}
+\newcommand{\esercizio}[2]{%
+  \par\addvspace{3mm}\noindent\refstepcounter{esercizio}\label{es:#1}%
+  \textbf{Esercizio \theesercizio.\enspace #2}\par\nobreak}
+\newcommand{\soluzione}[2]{%
+  \par\addvspace{3mm}\noindent
+  \textbf{\ref{es:#1}.\enspace #2}\par\nobreak}
+\newcommand{\inizioSoluzioni}{%
+  \clearpage\phantomsection\label{inizio-soluzioni}%
+  \titoloPagina{Soluzioni svolte}{\titoloScheda}}
+
+% \campo lascia una risposta breve. \campo[28mm] ne modifica la larghezza.
+% \righe{3} lascia tre righe per calcoli, spiegazioni o appunti.
+\newcommand{\campo}[1][19mm]{\rule[-.6mm]{#1}{.35pt}}
+\newcommand{\righe}[1]{%
+  \ifnum#1>0\relax
+    \par\begingroup\setlength{\parskip}{0pt}%
+    \foreach \n in {1,...,#1}{%
+      \vspace{3mm}\noindent\textcolor{black!38}{\rule{\linewidth}{.3pt}}\par}%
+    \endgroup
+  \fi}
+
+% \figura centra un disegno. \coppia affianca due esercizi brevi o uno
+% schema e il suo calcolo. In ciascuna colonna la larghezza è \linewidth.
+\newcommand{\figura}[1]{\par\smallskip{\centering #1\par}\smallskip}
+\newcommand{\coppia}[2]{%
+  \par\smallskip\noindent
+  \begin{minipage}[t]{.47\linewidth}\vspace{0pt}#1\end{minipage}\hfill
+  \begin{minipage}[t]{.49\linewidth}\vspace{0pt}#2\end{minipage}\par\smallskip}
+\newcommand{\nota}[1]{%
+  \par\vfill\noindent\textcolor{black!50}{\rule{\linewidth}{.35pt}}\par
+  {\small #1\par}}
+
+% 3. NOTAZIONI E SCHEMI DI QUESTA SCHEDA -----------------------------------
+% Vettori in grassetto, scritti in colonna. \uno è il vettore di tutti 1.
+\newcommand{\vx}{\mathbf{x}}
+\newcommand{\vb}{\mathbf{b}}
+\newcommand{\vy}{\mathbf{y}}
+\newcommand{\vc}{\mathbf{c}}
+\newcommand{\uno}{\mathbf{1}}
+\newcommand{\T}{^{\mathsf{T}}}
+% \piv{4} mette il pivot in un riquadro, \mol{\frac12} scrive in grigio un
+% moltiplicatore salvato sotto la diagonale, \scambia{1}{2} è R1 <-> R2.
+\newcommand{\piv}[1]{{\setlength{\fboxsep}{1.5pt}\fbox{\(#1\)}}}
+\newcommand{\mol}[1]{\textcolor{black!55}{#1}}
+\newcommand{\scambia}[2]{R_{#1}\leftrightarrow R_{#2}}
+\tikzset{schema/.style={line width=.62pt,font=\small}}
+
+% Le tre fasi del programma, con il punto del codice che le esegue.
+\newcommand{\schemaProgramma}{%
+  \begin{tikzpicture}[schema,>=latex,
+      fase/.style={draw,line width=.5pt,align=center,text width=31mm,
+        inner sep=3pt,minimum height=15mm}]
+    \node (A) at (0,0) {\(A,\ \vb\)};
+    \node[fase] (f1) at (3.15,0) {\textbf{1.\ Eliminazione}\\con pivoting\\[1pt]\(PA=LU\)};
+    \node[fase] (f2) at (7.7,0) {\textbf{2.\ In avanti}\\[1pt]\(L\vy=P\vb\)};
+    \node[fase] (f3) at (12.25,0) {\textbf{3.\ All'indietro}\\[1pt]\(U\vx=\vy\)};
+    \node (x) at (15.1,0) {\(\vx\)};
+    \draw[->] (A) -- (f1);
+    \draw[->] (f1) -- node[above,font=\footnotesize] {\(P,L,U\)} (f2);
+    \draw[->] (f2) -- node[above] {\(\vy\)} (f3);
+    \draw[->] (f3) -- (x);
+    \node[below=1.5mm,font=\footnotesize\ttfamily] at (f1.south) {main.cpp, ciclo su k};
+    \node[below=1.5mm,font=\footnotesize\ttfamily] at (f2.south) {solve\_forward};
+    \node[below=1.5mm,font=\footnotesize\ttfamily] at (f3.south) {solve\_backward};
+  \end{tikzpicture}}
+
+% Una casella della griglia: colonna, riga, colore di fondo, etichetta.
+\newcommand{\cella}[4]{%
+  \filldraw[fill=#3,draw=black!70,line width=.4pt] ({#1-1},{1-#2}) rectangle ++(1,-1);
+  \node at ({#1-.5},{.5-#2}) {\(#4\)};}
+% Il passo k = 2 su una matrice 4 x 4: prima e dopo.
+\newcommand{\schemaPasso}{%
+  \begin{tikzpicture}[schema,x=5.5mm,y=5.5mm,>=latex]
+    \foreach \colonna in {1,...,4}{\cella{\colonna}{1}{white}{u}}
+    \foreach \riga in {2,3,4}{%
+      \cella{1}{\riga}{black!10}{\ell}\cella{2}{\riga}{black!32}{a}%
+      \cella{3}{\riga}{white}{a}\cella{4}{\riga}{white}{a}}
+    \node[font=\footnotesize] at (1.5,.45) {\(k\)};
+    \node[font=\footnotesize] at (-.45,-1.5) {\(k\)};
+    \node[font=\footnotesize,align=center] at (2,-4.9) {prima:\\cerca il pivot};
+    \draw[->] (4.6,-2) -- (6.1,-2);
+    \begin{scope}[shift={(6.7,0)}]
+      \foreach \colonna in {1,...,4}{\cella{\colonna}{1}{white}{u}}
+      \cella{1}{2}{black!10}{\ell}\cella{2}{2}{white}{u}%
+      \cella{3}{2}{white}{u}\cella{4}{2}{white}{u}
+      \foreach \riga in {3,4}{%
+        \cella{1}{\riga}{black!10}{\ell}\cella{2}{\riga}{black!32}{\ell}%
+        \cella{3}{\riga}{black!6}{a'}\cella{4}{\riga}{black!6}{a'}}
+      \draw[line width=1.4pt] (1,-1) rectangle (2,-2);
+      \node[font=\footnotesize,align=center] at (2,-4.9) {dopo:\\elimina sotto il pivot};
+    \end{scope}
+  \end{tikzpicture}}
+
+% Errore di gel sulla matrice di Hilbert, in scala logaritmica. Le ordinate
+% sono log10: i punti sono max|x_i - 1| misurati con gel, la linea
+% tratteggiata è log10(kappa_inf(H_n)) - 16.
+\newcommand{\graficoHilbert}{%
+  \begin{tikzpicture}[schema,x=4.5mm,y=2.05mm,>=latex]
+    \foreach \y/\t in {-15/10^{-15},-10/10^{-10},-5/10^{-5},0/1}{%
+      \draw[black!25,line width=.3pt] (1.5,\y) -- (14.5,\y);
+      \node[left,font=\scriptsize] at (1.5,\y) {\(\t\)};}
+    \draw[->] (1.5,-16.5) -- (14.9,-16.5);
+    \foreach \n in {2,4,...,14}{%
+      \draw (\n,-16.5) -- ++(0,-.6) node[below,font=\scriptsize] {\(\n\)};}
+    \node[font=\scriptsize] at (8.2,-20.3) {ordine \(n\) della matrice};
+    \draw[dashed] plot coordinates {(2,-14.57) (3,-13.13) (4,-11.55)
+      (5,-10.03) (6,-8.54) (7,-7.01) (8,-5.47) (9,-3.96) (10,-2.45)
+      (11,-0.91) (12,0.61) (13,2.12) (14,3.66)};
+    \draw plot[mark=*,mark size=1.1pt] coordinates {(2,-15.18) (3,-13.28)
+      (4,-11.80) (5,-10.81) (6,-9.54) (7,-8.82) (8,-6.53) (9,-5.19)
+      (10,-4.60) (11,-2.48) (12,-0.75) (13,0.50) (14,0.91)};
+    \draw (2.2,3.4) -- (3.4,3.4); \fill (2.8,3.4) circle (1.1pt);
+    \node[right,font=\scriptsize] at (3.4,3.4) {errore \(\max_i|x_i-1|\) di gel};
+    \draw[dashed] (2.2,1.2) -- (3.4,1.2);
+    \node[right,font=\scriptsize] at (3.4,1.2) {stima \(\kappa_\infty(H_n)\cdot10^{-16}\)};
+  \end{tikzpicture}}
+
+% 4. CONTENUTO --------------------------------------------------------------
+\begin{document}
+\titoloPagina{\titoloScheda}{\sottotitoloScheda}
+Il programma \texttt{gel} riceve una matrice quadrata \(A\) di ordine \(n\) e cerca il vettore \(\vx\) che risolve il sistema lineare \(A\vx=\vb\). Con \(n=3\) sono tre equazioni in tre incognite:
+\[
+\begin{cases}
+a_{11}x_1+a_{12}x_2+a_{13}x_3=b_1\\
+a_{21}x_1+a_{22}x_2+a_{23}x_3=b_2\\
+a_{31}x_1+a_{32}x_2+a_{33}x_3=b_3
+\end{cases}
+\qquad\Longleftrightarrow\qquad
+\underbrace{\begin{pmatrix}a_{11}&a_{12}&a_{13}\\a_{21}&a_{22}&a_{23}\\a_{31}&a_{32}&a_{33}\end{pmatrix}}_{A}
+\underbrace{\begin{pmatrix}x_1\\x_2\\x_3\end{pmatrix}}_{\vx}
+=\underbrace{\begin{pmatrix}b_1\\b_2\\b_3\end{pmatrix}}_{\vb}.
+\]
+Nel numero \(a_{ij}\) il primo indice è la riga, il secondo la colonna. In questa scheda gli indici partono da 1. Nel codice partono da 0: \(a_{11}\) è \texttt{A[0][0]}. I vettori sono in grassetto e in colonna; \(\vx\T\) è il trasposto, scritto in riga.
+
+\sottotitolo{Da dove viene la matrice}
+\coppia{%
+  Il comando \texttt{gel file.txt} legge \(A\) dal file, una riga dopo l'altra. Senza file, \texttt{gel} chiede \(n\) e usa la matrice di Hilbert \(H_n\), che vedremo a pagina~\pageref{hilbert}.}{%
+  \centering Il file \texttt{example.txt} contiene
+  \[A=\begin{pmatrix}2&1&1\\4&-6&0\\-2&7&2\end{pmatrix}.\]}
+
+\sottotitolo{Il vettore \(\vb\) e la soluzione attesa}
+\texttt{gel} non chiede \(\vb\). Lo costruisce sommando i numeri di ogni riga di \(A\):
+\[b_i=\sum_{j=1}^{n}a_{ij}=a_{i1}\cdot1+a_{i2}\cdot1+\dots+a_{in}\cdot1
+\qquad\Longrightarrow\qquad
+\boxed{\vb=A\uno},\qquad \uno=(1,1,\dots,1)\T.\]
+Quindi la soluzione esatta è sempre \(\vx=\uno\). Se il risultato stampato si allontana da \((1,1,\dots,1)\), la differenza misura gli errori di arrotondamento. Per \texttt{example.txt} si ha \(\vb=(2+1+1,\;4-6+0,\;-2+7+2)\T=(4,-2,7)\T\).
+
+\sottotitolo{Il piano in tre fasi}
+\figura{\schemaProgramma}
+La fase 1 scrive \(A\) come prodotto di matrici più semplici: \(P\) ricorda gli scambi di righe, \(L\) è triangolare inferiore con 1 sulla diagonale, \(U\) è triangolare superiore. Il trucco funziona perché
+\[A\vx=\vb\iff PA\vx=P\vb\iff L\,(U\vx)=P\vb .\]
+Chiamando \(\vy=U\vx\), basta risolvere prima \(L\vy=P\vb\) e poi \(U\vx=\vy\): due sistemi triangolari, facili da risolvere.
+
+% Inizia una nuova pagina quando cambia l'idea da mettere in pratica.
+\newpage
+\titoloPagina{Fase 1: l'eliminazione con pivoting}{Una colonna alla volta, si azzera ciò che sta sotto la diagonale}
+L'eliminazione lavora per colonne. Al passo \(k\), con \(k=1,\dots,n-1\), rende nulli i numeri della colonna \(k\) sotto la diagonale. Ogni passo ha quattro momenti.
+
+\textbf{1. Cerca il pivot.} Fra i candidati \(a_{kk},\dots,a_{nk}\) scegli quello con il valore assoluto più grande, \(|a_{p_kk}|=\max_{i\ge k}|a_{ik}|\). A parità vince la riga più in alto, perché il codice cambia scelta solo con un \texttt{>} stretto.
+
+\textbf{2. Scambia due righe.} Se \(p_k\neq k\), scambia per intero \(R_k\) e \(R_{p_k}\). Il numero \(p_k\) va nel vettore \texttt{pivot}.
+
+\textbf{3. Calcola i moltiplicatori.} Ora il pivot è \(a_{kk}\). Per ogni riga \(i>k\) calcola \(\ell_{ik}=a_{ik}/a_{kk}\).
+
+\textbf{4. Aggiorna le righe sotto.} Togli a ogni riga \(i>k\) la riga del pivot moltiplicata per \(\ell_{ik}\):
+\[\boxed{R_i\leftarrow R_i-\ell_{ik}R_k}\qquad\text{cioè}\qquad a_{ij}\leftarrow a_{ij}-\ell_{ik}\,a_{kj}\quad\text{per }j>k.\]
+Il numero \(a_{ik}\) diventerebbe \(0\). Il codice non scrive lo zero: al suo posto salva \(\ell_{ik}\), che servirà nella fase 2.
+
+\coppia{\centering\schemaPasso}{%
+  \textbf{Il passo \(k=2\) in una matrice \(4\times4\)}\par
+  \(u\) è un numero definitivo di \(U\), \(\ell\) un moltiplicatore salvato, \(a\) un numero ancora da trattare. In grigio scuro c'è la colonna \(k\): prima i candidati, poi i nuovi moltiplicatori. Il riquadro spesso è il pivot. Il passo ricalcola solo il blocco \(a'\).}
+
+\sottotitolo{Perché il pivot più grande}
+Il pivot sta al denominatore. Se \(a_{kk}=0\) ma sotto c'è un numero diverso da zero, lo scambio evita la divisione per zero. Inoltre ogni moltiplicatore ha \(|\ell_{ik}|\le1\), così gli errori di arrotondamento non vengono ingranditi.
+
+\sottotitolo{Dopo l'ultimo passo}
+La matrice contiene due matrici in una. Sopra la diagonale, diagonale compresa, c'è \(U\). Sotto ci sono i moltiplicatori, cioè \(L\) senza i suoi 1.
+\[
+\begin{pmatrix}u_{11}&u_{12}&u_{13}\\\mol{\ell_{21}}&u_{22}&u_{23}\\\mol{\ell_{31}}&\mol{\ell_{32}}&u_{33}\end{pmatrix}
+\;\longrightarrow\;
+L=\begin{pmatrix}1&0&0\\\ell_{21}&1&0\\\ell_{31}&\ell_{32}&1\end{pmatrix},\quad
+U=\begin{pmatrix}u_{11}&u_{12}&u_{13}\\0&u_{22}&u_{23}\\0&0&u_{33}\end{pmatrix}
+\]
+
+\sottotitolo{Quando gel si ferma}
+Se il pivot scelto vale 0, tutti i candidati sono nulli e \(A\) è singolare: il sistema non ha una soluzione unica. \texttt{gel} lo scrive e si ferma. Dopo l'ultimo passo controlla anche \(u_{nn}\). Il motivo è il determinante. Ogni scambio cambia solo il segno e \(\det L=1\), quindi un pivot nullo annulla
+\[\det A=(-1)^s\,u_{11}\,u_{22}\cdots u_{nn},\qquad s=\text{numero di scambi}.\]
+
+\newpage
+\titoloPagina{Un esempio \(3\times3\) passo per passo}{La matrice di \texttt{example.txt}, dalla prima colonna alla soluzione}
+\textbf{Passo 1.} I candidati della colonna 1 sono \(|2|\), \(|4|\) e \(|-2|\). Il più grande è \(4\), nella riga 2: \(p_1=2\). Scambia \(R_1\) e \(R_2\).
+\[
+\begin{pmatrix}2&1&1\\4&-6&0\\-2&7&2\end{pmatrix}
+\xrightarrow{\;\scambia12\;}
+\begin{pmatrix}\piv{4}&-6&0\\2&1&1\\-2&7&2\end{pmatrix}
+\qquad
+\ell_{21}=\frac{2}{4}=\frac12,\quad \ell_{31}=\frac{-2}{4}=-\frac12.
+\]
+Aggiorna le due righe sotto il pivot e salva i moltiplicatori al posto degli zeri:
+\[
+\begin{aligned}
+R_2&\leftarrow(2,1,1)-\tfrac12(4,-6,0)=(0,\,4,\,1)\\
+R_3&\leftarrow(-2,7,2)+\tfrac12(4,-6,0)=(0,\,4,\,2)
+\end{aligned}
+\qquad\Longrightarrow\qquad
+\begin{pmatrix}4&-6&0\\\mol{\frac12}&4&1\\\mol{-\frac12}&4&2\end{pmatrix}.
+\]
+
+\textbf{Passo 2.} Nella colonna 2 i candidati sono \(|4|\) e \(|4|\). C'è parità e resta la riga 2: \(p_2=2\), nessuno scambio. Il moltiplicatore è \(\ell_{32}=4/4=1\), e l'ultimo numero diventa \(a_{33}=2-1\cdot1=1\).
+\[
+\begin{pmatrix}4&-6&0\\\mol{\frac12}&\piv{4}&1\\\mol{-\frac12}&4&2\end{pmatrix}
+\xrightarrow{\;R_3\leftarrow R_3-R_2\;}
+\begin{pmatrix}4&-6&0\\\mol{\frac12}&4&1\\\mol{-\frac12}&\mol{1}&1\end{pmatrix}.
+\]
+È proprio quello che stampa \texttt{gel example.txt}. Il vettore pivot conta da 0, quindi la riga 2 diventa \texttt{1}.
+\begin{center}
+  \setlength{\fboxsep}{6pt}%
+  \fbox{\small\ttfamily\renewcommand{\arraystretch}{1.1}%
+    \begin{tabular}{@{}rrr@{}}
+      \multicolumn{3}{@{}l}{La matrice modificata e':}\\
+      4.000000 & -6.000000 & 0.000000\\
+      0.500000 & 4.000000 & 1.000000\\
+      -0.500000 & 1.000000 & 1.000000\\[3pt]
+      \multicolumn{3}{@{}l}{Il vettore pivot degli scambi e': 1 1}
+    \end{tabular}}
+\end{center}
+Leggi le tre matrici. \(P\) è l'identità con le righe 1 e 2 scambiate.
+\[
+P=\begin{pmatrix}0&1&0\\1&0&0\\0&0&1\end{pmatrix},\qquad
+L=\begin{pmatrix}1&0&0\\\frac12&1&0\\-\frac12&1&1\end{pmatrix},\qquad
+U=\begin{pmatrix}4&-6&0\\0&4&1\\0&0&1\end{pmatrix}.
+\]
+Il prodotto \(LU\) è \(A\) con le prime due righe scambiate, cioè proprio \(PA\):
+\[LU=\begin{pmatrix}4&-6&0\\2&1&1\\-2&7&2\end{pmatrix}=PA,\qquad \det A=-(4\cdot4\cdot1)=-16\ \text{(un solo scambio)}.\]
+
+\newpage
+\titoloPagina{Lo stesso calcolo con le matrici}{Ogni operazione sulle righe è un prodotto a sinistra}
+Riprendi l'esempio di \texttt{example.txt}. Uno scambio di righe è una matrice di permutazione \(P_k\): l'identità con due righe scambiate. L'eliminazione del passo \(k\) è una matrice \(E_k\): l'identità con \(-\ell_{ik}\) nella colonna \(k\), sotto la diagonale.
+\[
+E_1P_1A=
+\begin{pmatrix}1&0&0\\-\frac12&1&0\\\frac12&0&1\end{pmatrix}
+\begin{pmatrix}0&1&0\\1&0&0\\0&0&1\end{pmatrix}
+\begin{pmatrix}2&1&1\\4&-6&0\\-2&7&2\end{pmatrix}
+=\begin{pmatrix}4&-6&0\\0&4&1\\0&4&2\end{pmatrix}
+\]
+\[
+E_2\,(E_1P_1A)=
+\begin{pmatrix}1&0&0\\0&1&0\\0&-1&1\end{pmatrix}
+\begin{pmatrix}4&-6&0\\0&4&1\\0&4&2\end{pmatrix}
+=\begin{pmatrix}4&-6&0\\0&4&1\\0&0&1\end{pmatrix}=U.
+\]
+Al passo 2 non c'è scambio, quindi \(P_2=I\). Da \(E_2E_1P_1A=U\) segue \(P_1A=E_1^{-1}E_2^{-1}\,U\).
+
+\sottotitolo{Da dove viene \(L\)}
+Per annullare \(E_k\) basta riaggiungere ciò che si è tolto. L'inversa di \(E_k\) ha gli stessi moltiplicatori con il segno \(+\). Il prodotto delle inverse mette ogni moltiplicatore al suo posto, senza mescolarli:
+\[
+E_1^{-1}E_2^{-1}=
+\begin{pmatrix}1&0&0\\\frac12&1&0\\-\frac12&0&1\end{pmatrix}
+\begin{pmatrix}1&0&0\\0&1&0\\0&1&1\end{pmatrix}
+=\begin{pmatrix}1&0&0\\\frac12&1&0\\-\frac12&1&1\end{pmatrix}=L.
+\]
+Per questo \texttt{gel} non deve calcolare \(L\): gli basta salvare i moltiplicatori.
+
+\sottotitolo{Con più scambi}
+In generale, dopo \(n-1\) passi,
+\[E_{n-1}P_{n-1}\cdots E_2P_2\,E_1P_1\,A=U.\]
+Gli scambi dei passi successivi spostano righe che contengono già dei moltiplicatori. \texttt{gel} scambia le righe per intero, moltiplicatori compresi, così ogni \(\ell_{ik}\) segue la sua equazione. Alla fine vale \(PA=LU\), con \(P=P_{n-1}\cdots P_2P_1\). L'esempio \(4\times4\) della pagina~\pageref{esempio-4} mostra proprio questo.
+
+\newpage
+\titoloPagina{Fasi 2 e 3: due sistemi triangolari}{Prima in avanti con \(L\), poi all'indietro con \(U\)}
+In un sistema triangolare un'equazione contiene una sola incognita nuova. Si risolve un'incognita alla volta, sostituendo quelle già trovate.
+
+\sottotitolo{Prima si permuta \(\vb\)}
+\texttt{gel} applica a \(\vb\) gli stessi scambi della fase 1, nello stesso ordine: per \(k=1,\dots,n-1\) scambia \(b_k\) e \(b_{p_k}\). Chiamiamo \(\vc=P\vb\) il risultato. Per \texttt{example.txt}, con \(p_1=2\) e \(p_2=2\):
+\[\vb=(4,-2,7)\T\;\xrightarrow{\;\scambia12\;}\;\vc=P\vb=(-2,4,7)\T.\]
+
+\sottotitolo{Sostituzione in avanti: \(L\vy=\vc\)}
+La prima equazione contiene solo \(y_1\), la seconda aggiunge \(y_2\), e così via. Siccome \(\ell_{ii}=1\), non serve dividere:
+\[\boxed{y_1=c_1,\qquad y_i=c_i-\sum_{j=1}^{i-1}\ell_{ij}\,y_j\quad(i=2,\dots,n)}\]
+\coppia{%
+  \[\begin{pmatrix}1&0&0\\\frac12&1&0\\-\frac12&1&1\end{pmatrix}
+    \begin{pmatrix}y_1\\y_2\\y_3\end{pmatrix}=\begin{pmatrix}-2\\4\\7\end{pmatrix}\]}{%
+  \[\begin{aligned}
+    y_1&=-2\\
+    y_2&=4-\tfrac12\cdot(-2)=5\\
+    y_3&=7+\tfrac12\cdot(-2)-1\cdot5=1
+  \end{aligned}\]}
+
+\sottotitolo{Sostituzione all'indietro: \(U\vx=\vy\)}
+Ora si parte dall'ultima equazione, che contiene solo \(x_n\), e si risale. Qui si divide per i pivot \(u_{ii}\):
+\[\boxed{x_n=\frac{y_n}{u_{nn}},\qquad x_i=\frac{1}{u_{ii}}\Bigl(y_i-\sum_{j=i+1}^{n}u_{ij}\,x_j\Bigr)\quad(i=n-1,\dots,1)}\]
+\coppia{%
+  \[\begin{pmatrix}4&-6&0\\0&4&1\\0&0&1\end{pmatrix}
+    \begin{pmatrix}x_1\\x_2\\x_3\end{pmatrix}=\begin{pmatrix}-2\\5\\1\end{pmatrix}\]}{%
+  \[\begin{aligned}
+    x_3&=1/1=1\\
+    x_2&=(5-1\cdot1)/4=1\\
+    x_1&=\bigl(-2-(-6)\cdot1-0\cdot1\bigr)/4=1
+  \end{aligned}\]}
+Il risultato è \(\vx=(1,1,1)\T=\uno\), come atteso.
+
+\sottotitolo{Come lo fa il codice}
+\texttt{solve\_forward} calcola \(y_i\) dividendo per \(L_{ii}\). Nella matrice compatta, però, sulla diagonale c'è \(u_{ii}\). Per questo \texttt{gel} salva la diagonale nel vettore \texttt{diag}, ci scrive 1, risolve \(L\vy=\vc\) e poi rimette la diagonale. Ognuna delle due funzioni legge solo il suo triangolo: \texttt{solve\_forward} usa \(j<i\), \texttt{solve\_backward} usa \(j>i\). Per questo \(L\) e \(U\) possono stare nella stessa matrice.
+
+\sottotitolo{Quanto lavoro}
+Il passo \(k\) aggiorna un blocco di \((n-k)\times(n-k)\) numeri. In tutto l'eliminazione fa circa \(\tfrac23n^3\) operazioni, ogni sostituzione circa \(n^2\). Il lavoro grosso è nella fase 1. Una volta trovati \(P\), \(L\) e \(U\), un nuovo \(\vb\) costerebbe solo le due sostituzioni.
+
+\newpage
+\phantomsection\label{esempio-4}%
+\titoloPagina{Un esempio \(4\times4\) con tre scambi}{Le righe cambiano posto a ogni passo, e i moltiplicatori le seguono}
+\[
+A=\begin{pmatrix}-2&4&1&3\\1&-3&1&5\\2&2&4&-2\\4&-4&4&0\end{pmatrix},\qquad
+\vb=A\uno=\begin{pmatrix}6\\4\\6\\4\end{pmatrix}.
+\]
+Nella tabella i candidati sono letti al momento del passo, e i moltiplicatori dall'alto in basso dopo lo scambio.
+\begin{center}
+  \begin{tabular}{@{}clcl@{}}\toprule
+    Passo & Candidati & Pivot & Scambio e moltiplicatori\\\midrule
+    \(k=1\) & \(-2,\ 1,\ 2,\ 4\) & \(4\) nella riga 4 & \(\scambia14\);\quad \(\ell=\frac14,\ \frac12,\ -\frac12\)\\
+    \(k=2\) & \(-2,\ 4,\ 2\) & \(4\) nella riga 3 & \(\scambia23\);\quad \(\ell=-\frac12,\ \frac12\)\\
+    \(k=3\) & \(1,\ 2\) & \(2\) nella riga 4 & \(\scambia34\);\quad \(\ell=\frac12\)\\\bottomrule
+  \end{tabular}
+\end{center}
+Ecco la matrice dopo ogni passo. Il pivot è nel riquadro, i moltiplicatori sono in grigio.
+\[\setlength{\arraycolsep}{3.5pt}
+A\xrightarrow[\scambia14]{k=1}
+\begin{pmatrix}\piv{4}&-4&4&0\\\mol{\frac14}&-2&0&5\\\mol{\frac12}&4&2&-2\\\mol{-\frac12}&2&3&3\end{pmatrix}
+\xrightarrow[\scambia23]{k=2}
+\begin{pmatrix}4&-4&4&0\\\mol{\frac12}&\piv{4}&2&-2\\\mol{\frac14}&\mol{-\frac12}&1&4\\\mol{-\frac12}&\mol{\frac12}&2&4\end{pmatrix}
+\xrightarrow[\scambia34]{k=3}
+\begin{pmatrix}4&-4&4&0\\\mol{\frac12}&4&2&-2\\\mol{-\frac12}&\mol{\frac12}&\piv{2}&4\\\mol{\frac14}&\mol{-\frac12}&\mol{\frac12}&2\end{pmatrix}
+\]
+Nella colonna 1, al passo 2 si scambiano \(\frac14\) e \(\frac12\), al passo 3 \(\frac14\) e \(-\frac12\): i moltiplicatori seguono le loro righe, e tutti hanno \(|\ell|\le1\). Il vettore pivot è \(p=(4,3,4)\); \texttt{gel}, che conta da 0, stampa \texttt{3 2 3}. Le righe di \(PA\) sono \(R_4,R_3,R_1,R_2\) di \(A\), e \(\det A=(-1)^3\cdot4\cdot4\cdot2\cdot2=-64\).
+\[
+P=\begin{pmatrix}0&0&0&1\\0&0&1&0\\1&0&0&0\\0&1&0&0\end{pmatrix},\quad
+L=\begin{pmatrix}1&0&0&0\\\frac12&1&0&0\\-\frac12&\frac12&1&0\\\frac14&-\frac12&\frac12&1\end{pmatrix},\quad
+U=\begin{pmatrix}4&-4&4&0\\0&4&2&-2\\0&0&2&4\\0&0&0&2\end{pmatrix}.
+\]
+
+\sottotitolo{Le due sostituzioni}
+Gli stessi scambi su \(\vb\) danno \((6,4,6,4)\T\to(4,4,6,6)\T\to(4,6,4,6)\T\to(4,6,6,4)\T=P\vb\). Siccome \(P\vb=PA\uno=LU\uno\), deve venire \(\vy=U\uno\): ogni \(y_i\) è la somma della riga \(i\) di \(U\).
+\coppia{%
+  \textbf{In avanti}, \(L\vy=P\vb\)
+  \[\begin{aligned}
+    y_1&=4\\
+    y_2&=6-\tfrac12\cdot4=4\\
+    y_3&=6+\tfrac12\cdot4-\tfrac12\cdot4=6\\
+    y_4&=4-\tfrac14\cdot4+\tfrac12\cdot4-\tfrac12\cdot6=2
+  \end{aligned}\]}{%
+  \textbf{All'indietro}, \(U\vx=\vy\)
+  \[\begin{aligned}
+    x_4&=2/2=1\\
+    x_3&=(6-4\cdot1)/2=1\\
+    x_2&=(4-2\cdot1+2\cdot1)/4=1\\
+    x_1&=(4+4\cdot1-4\cdot1-0\cdot1)/4=1
+  \end{aligned}\]}
+
+\newpage
+\phantomsection\label{hilbert}%
+\titoloPagina{La matrice di Hilbert}{Numeri piccoli e innocui, ma un sistema difficile da risolvere}
+Senza file, \texttt{gel} usa la matrice di Hilbert, con \(h_{ij}=\dfrac{1}{i+j-1}\). Nel codice è \texttt{1.0/(i+j+1)}, perché gli indici partono da 0.
+\[
+H_3=\begin{pmatrix}1&\frac12&\frac13\\[2pt]\frac12&\frac13&\frac14\\[2pt]\frac13&\frac14&\frac15\end{pmatrix},\qquad
+H_4=\begin{pmatrix}1&\frac12&\frac13&\frac14\\[2pt]\frac12&\frac13&\frac14&\frac15\\[2pt]\frac13&\frac14&\frac15&\frac16\\[2pt]\frac14&\frac15&\frac16&\frac17\end{pmatrix}.
+\]
+Le righe si somigliano molto: la matrice è quasi singolare, anche se non lo è.
+
+\sottotitolo{I pivot diventano piccolissimi}
+In \(H_3\) il primo pivot è \(1\) e non serve scambiare. Con \(\ell_{21}=\frac12\) e \(\ell_{31}=\frac13\) le righe 2 e 3 diventano \(\bigl(\frac1{12},\frac1{12}\bigr)\) e \(\bigl(\frac1{12},\frac4{45}\bigr)\). Al passo 2 i due candidati valgono entrambi \(\frac1{12}\). Al computer, però, \(\frac13-\frac14\) dà \(0{,}08333333333333331\) e \(\frac14-\frac16\) dà \(0{,}08333333333333334\). La riga 3 sembra più grande e \texttt{gel} la scambia: stampa il vettore pivot \texttt{0 2}. Il risultato è
+\[
+U=\begin{pmatrix}1&\frac12&\frac13\\[2pt]0&\frac1{12}&\frac4{45}\\[2pt]0&0&-\frac1{180}\end{pmatrix},\qquad
+\text{pivot di }H_3:\ 1,\ \tfrac1{12},\ -\tfrac1{180};\qquad
+\text{di }H_4:\ 1,\ \tfrac1{12},\ -\tfrac1{180},\ \tfrac1{2800}.
+\]
+Nella sostituzione all'indietro si divide per questi pivot. Un piccolo errore diviso per \(\frac1{2800}\) diventa 2800 volte più grande.
+
+\sottotitolo{L'inversa ha numeri grandi}
+\coppia{%
+  \[H_3^{-1}=\begin{pmatrix}9&-36&30\\-36&192&-180\\30&-180&180\end{pmatrix}\]}{%
+  La soluzione è \(\vx=H^{-1}\vb\). Un errore \(\boldsymbol{\delta}\) su \(\vb\) diventa l'errore \(H^{-1}\boldsymbol{\delta}\) su \(\vx\): viene moltiplicato per numeri fino a 192.}
+Per \(H_4\) va peggio: nell'inversa compare anche \(6480\).
+
+\newpage
+\titoloPagina{Quante cifre si perdono}{Il numero di condizionamento della matrice di Hilbert}
+Il numero di condizionamento misura quanto una matrice può ingrandire gli errori relativi:
+\[\boxed{\kappa_\infty(A)=\|A\|_\infty\,\|A^{-1}\|_\infty},\qquad \|A\|_\infty=\max_i\sum_j|a_{ij}|,\]
+cioè la norma è la somma più grande dei valori assoluti di una riga. Per \(H_3\) la riga più pesante di \(H_3^{-1}\) è la seconda, \(36+192+180=408\), quindi \(\kappa_\infty(H_3)=\frac{11}6\cdot408=748\). Per \(H_4\) vale \(\frac{25}{12}\cdot13\,620=28\,375\).
+
+Un \texttt{double} ha circa 16 cifre significative. Una regola pratica dice che se \(\kappa\approx10^t\) puoi perdere circa \(t\) di quelle cifre. Il grafico lo conferma: i punti dell'errore restano sotto la stima e salgono più o meno con la stessa pendenza.
+\coppia{\centering\graficoHilbert}{%
+  \centering\small
+  \begin{tabular}{@{}rcc@{}}\toprule
+    \(n\) & \(\kappa_\infty(H_n)\) & \(\max_i|x_i-1|\)\\\midrule
+    3 & \(7{,}5\cdot10^{2}\) & \(5{,}2\cdot10^{-14}\)\\
+    4 & \(2{,}8\cdot10^{4}\) & \(1{,}6\cdot10^{-12}\)\\
+    6 & \(2{,}9\cdot10^{7}\) & \(2{,}9\cdot10^{-10}\)\\
+    8 & \(3{,}4\cdot10^{10}\) & \(2{,}9\cdot10^{-7}\)\\
+    10 & \(3{,}5\cdot10^{13}\) & \(2{,}5\cdot10^{-5}\)\\
+    12 & \(4{,}1\cdot10^{16}\) & \(0{,}18\)\\
+    14 & \(4{,}5\cdot10^{19}\) & \(8{,}1\)\\\bottomrule
+  \end{tabular}\par\smallskip
+  \raggedright\footnotesize Errori misurati con \texttt{gel}. Su un altro computer le cifre possono cambiare un po', l'andamento no.}
+Da \(n\approx12\) la soluzione calcolata è lontana da \(\uno\). Non è un errore del programma: è la matrice a essere mal condizionata.
+
+\newpage
+\titoloPagina{E le matrici rettangolari?}{\texttt{gel} accetta solo matrici quadrate, e c'è una ragione matematica}
+\texttt{gel} legge tutti i numeri del file e controlla che siano \(n^2\), per qualche intero \(n\). Un file con sei numeri, cioè una matrice \(2\times3\), viene rifiutato. Il motivo sta nei sistemi. Con \(m\) equazioni e \(n\) incognite, l'eliminazione funziona ancora, ma porta a una matrice \emph{a scala} e non a un triangolo. Una sola soluzione per ogni \(\vb\) si ha solo con \(m=n\) e \(\det A\neq0\).
+
+\sottotitolo{Meno equazioni che incognite: \(2\times3\)}
+Scriviamo il sistema accanto a \(\vb\), separato da una barra. Nella colonna 1 c'è parità, quindi nessuno scambio.
+\[
+\left(\begin{array}{ccc|c}1&1&1&3\\1&-1&0&0\end{array}\right)
+\xrightarrow{\;R_2\leftarrow R_2-R_1\;}
+\left(\begin{array}{ccc|c}1&1&1&3\\0&-2&-1&-3\end{array}\right)
+\]
+La colonna 3 non ha un pivot, quindi \(x_3\) è libera. Ponendo \(x_3=t\), la sostituzione all'indietro dà
+\[x_2=\frac{3-t}{2},\qquad x_1=3-x_2-x_3=\frac{3-t}{2},\qquad \vx=\Bigl(\frac{3-t}{2},\ \frac{3-t}{2},\ t\Bigr)\T.\]
+Le soluzioni sono infinite, una per ogni numero \(t\). Con \(t=1\) si ritrova \(\uno\), perché qui \(\vb=A\uno\). Ma la sostituzione all'indietro non saprebbe quale scegliere.
+
+\sottotitolo{Più equazioni che incognite: \(3\times2\)}
+Qui il pivot della colonna 1 è già in alto e quello della colonna 2 pure, quindi non servono scambi.
+\[
+\left(\begin{array}{cc|c}2&2&4\\1&-1&0\\1&2&b_3\end{array}\right)
+\xrightarrow[\;R_3\leftarrow R_3-\frac12R_1\;]{\;R_2\leftarrow R_2-\frac12R_1\;}
+\left(\begin{array}{cc|c}2&2&4\\0&-2&-2\\0&1&b_3-2\end{array}\right)
+\xrightarrow{\;R_3\leftarrow R_3+\frac12R_2\;}
+\left(\begin{array}{cc|c}2&2&4\\0&-2&-2\\0&0&b_3-3\end{array}\right)
+\]
+L'ultima riga dice \(0=b_3-3\). Se \(b_3=3\), come per \(\vb=A\uno\), la soluzione è \(\vx=(1,1)\T\). Per ogni altro \(b_3\) non ce n'è nessuna. In quel caso si cerca il vettore che rende \(\|A\vx-\vb\|\) più piccolo possibile, con il metodo dei minimi quadrati. È un altro algoritmo, che \texttt{gel} non implementa.
+
+\begin{center}
+  \begin{tabular}{@{}lll@{}}\toprule
+    Forma di \(A\) & Dopo l'eliminazione & Soluzioni di \(A\vx=\vb\)\\\midrule
+    \(m<n\) & restano incognite libere & infinite, oppure nessuna\\
+    \(m=n\), \(\det A\neq0\) & un triangolo con pivot non nulli & una sola, per ogni \(\vb\)\\
+    \(m>n\) & restano righe \(0=\dots\) & nessuna, salvo \(\vb\) particolari\\\bottomrule
+  \end{tabular}
+\end{center}
+\nota{\textbf{Attenzione.} \texttt{gel} conta i numeri, non le righe del file. Un file con 2 righe da 8 numeri contiene 16 numeri e viene letto come una matrice \(4\times4\).}
+
+\newpage
+\titoloPagina{Prova tu}{Esercizi graduali con matrici \(3\times3\) · Le soluzioni sono a pagina \pageref{inizio-soluzioni}}
+\coppia{%
+  \esercizio{indietro}{Sostituzione all'indietro}
+  Risolvi \(U\vx=\vy\).
+  \[U=\begin{pmatrix}2&1&-1\\0&3&2\\0&0&4\end{pmatrix},\quad \vy=\begin{pmatrix}3\\1\\8\end{pmatrix}\]
+  \righe{3}}{%
+  \esercizio{avanti}{Sostituzione in avanti}
+  Risolvi \(L\vy=\vc\).
+  \[L=\begin{pmatrix}1&0&0\\2&1&0\\-1&3&1\end{pmatrix},\quad \vc=\begin{pmatrix}1\\4\\5\end{pmatrix}\]
+  \righe{3}}
+
+\esercizio{fattorizza}{La fattorizzazione con pivoting}
+Esegui i due passi dell'eliminazione, come fa \texttt{gel}, sulla matrice
+\[A=\begin{pmatrix}2&2&2\\-4&4&0\\-1&3&4\end{pmatrix}.\]
+A ogni passo scrivi i candidati, la riga del pivot e i moltiplicatori. Poi scrivi la matrice che stampa \texttt{gel}, il suo vettore pivot (che conta da 0) e le matrici \(P\), \(L\) e \(U\).
+\righe{4}
+
+\coppia{%
+  \esercizio{risolvi}{Fino alla soluzione}
+  Con la matrice dell'esercizio~\ref{es:fattorizza} e \(\vb=A\uno\), calcola \(P\vb\), poi \(\vy\) e infine \(\vx\). Verifica che \(\vy=U\uno\).
+  \righe{5}}{%
+  \esercizio{singolare}{Quando gel si ferma}
+  Esegui l'eliminazione con pivoting su
+  \[A=\begin{pmatrix}1&2&3\\2&4&6\\1&1&1\end{pmatrix}.\]
+  Quanto vale l'ultimo pivot? Confronta le righe 1 e 2: perché \(A\vx=A\uno\) non ha una soluzione unica?
+  \righe{3}}
+
+% 5. SOLUZIONI -------------------------------------------------------------
+\inizioSoluzioni
+\soluzione{indietro}{Sostituzione all'indietro}
+Parti dall'ultima riga e risali:
+\[x_3=\frac84=2,\qquad x_2=\frac{1-2\cdot2}{3}=-1,\qquad x_1=\frac{3-1\cdot(-1)-(-1)\cdot2}{2}=3.\]
+Quindi \(\vx=\boxed{(3,-1,2)\T}\). Controllo: \(6-1-2=3\), \(-3+4=1\), \(8=8\).
+
+\soluzione{avanti}{Sostituzione in avanti}
+Parti dalla prima riga e scendi:
+\[y_1=1,\qquad y_2=4-2\cdot1=2,\qquad y_3=5-(-1)\cdot1-3\cdot2=0.\]
+Quindi \(\vy=\boxed{(1,2,0)\T}\).
+
+\soluzione{fattorizza}{La fattorizzazione con pivoting}
+\textbf{Passo 1.} I candidati sono \(|2|\), \(|-4|\), \(|-1|\): il pivot è \(-4\) nella riga 2, quindi \(\scambia12\). I moltiplicatori sono \(\ell_{21}=\frac{2}{-4}=-\frac12\) e \(\ell_{31}=\frac{-1}{-4}=\frac14\). La riga 2 diventa \((2,2)+\frac12(4,0)=(4,2)\), la riga 3 diventa \((3,4)-\frac14(4,0)=(2,4)\).\par
+\textbf{Passo 2.} I candidati sono \(|4|\) e \(|2|\): il pivot resta nella riga 2, nessuno scambio. Poi \(\ell_{32}=\frac24=\frac12\) e \(u_{33}=4-\frac12\cdot2=3\).
+\[
+\begin{pmatrix}-4&4&0\\\mol{-\frac12}&4&2\\\mol{\frac14}&\mol{\frac12}&3\end{pmatrix},\quad
+\text{pivot \texttt{1 1}},\quad
+P=\begin{pmatrix}0&1&0\\1&0&0\\0&0&1\end{pmatrix},\
+L=\begin{pmatrix}1&0&0\\-\frac12&1&0\\\frac14&\frac12&1\end{pmatrix},\
+U=\begin{pmatrix}-4&4&0\\0&4&2\\0&0&3\end{pmatrix}.
+\]
+
+\soluzione{risolvi}{Fino alla soluzione}
+Le righe di \(A\) sommano a \(\vb=(6,0,6)\T\). Lo scambio \(\scambia12\) dà \(P\vb=(0,6,6)\T\).
+\[
+\begin{aligned}
+&\text{In avanti:} && y_1=0, && y_2=6+\tfrac12\cdot0=6, && y_3=6-\tfrac14\cdot0-\tfrac12\cdot6=3;\\
+&\text{all'indietro:} && x_3=3/3=1, && x_2=(6-2\cdot1)/4=1, && x_1=(0-4\cdot1-0\cdot1)/(-4)=1.
+\end{aligned}
+\]
+Infatti \(\vy=(0,6,3)\T=U\uno\), e \(\vx=\boxed{(1,1,1)\T}\).
+
+\soluzione{singolare}{Quando gel si ferma}
+Al passo 1 il pivot è \(2\), nella riga 2. Con \(\ell=\frac12,\ \frac12\) le righe sotto diventano \((0,0)\) e \((-1,-2)\). Al passo 2 il pivot è \(-1\) e serve un altro scambio. Il moltiplicatore è \(0/(-1)=0\) e l'ultimo pivot vale \(u_{33}=0-0\cdot(-2)=\boxed{0}\). \texttt{gel} scrive che la matrice è singolare e si ferma. Il motivo: \(R_2=2R_1\), quindi le righe sono dipendenti e \(\det A=0\). Per esempio \(A\,(1,-2,1)\T=\mathbf{0}\), quindi ogni \(\vx=\uno+t\,(1,-2,1)\T\) risolve \(A\vx=A\uno\): le soluzioni sono infinite.
+\end{document}
